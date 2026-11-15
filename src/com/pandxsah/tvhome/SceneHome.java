@@ -2212,6 +2212,18 @@ final class SceneHome {
         card.setBackground(glass);
 
         List<View> rows = new ArrayList<>();
+        View btnEdit = makeGearOptionRow(
+                "sliders",
+                I18n.s(host, "Edit home screen", "Ana ekranı düzenle"),
+                I18n.s(host, "Rearrange apps and widgets, then save or cancel",
+                        "Uygulamaları ve widget'ları düzenleyin, ardından kaydedin veya iptal edin"),
+                () -> {
+                    closeSheetImmediate();
+                    host.openHomeEditor();
+                });
+        card.addView(btnEdit);
+        rows.add(btnEdit);
+
         View btnCustomize = makeGearOptionRow(
                 "sliders",
                 I18n.s(host, "Customize home screen", "Ana ekranı özelleştir"),
@@ -2223,7 +2235,10 @@ final class SceneHome {
                     host.startActivity(new Intent(host, SettingsActivity.class)
                             .putExtra("submenu", "customize_home"));
                 });
-        card.addView(btnCustomize);
+        LinearLayout.LayoutParams cuslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cuslp.topMargin = dp(2);
+        card.addView(btnCustomize, cuslp);
         rows.add(btnCustomize);
 
         View btnHomeSettings = makeGearOptionRow(

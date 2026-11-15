@@ -333,6 +333,11 @@ public class MainActivity extends Activity {
             recreate();
             return;
         }
+        if (intent.getBooleanExtra("edit_home", false)) {
+            intent.removeExtra("edit_home");
+            openHomeEditor();
+            return;
+        }
         if (intent.getBooleanExtra("pick_profile", false)) {
             closeMenu();
             if (launchOverlay != null) finishLaunchReturn();
@@ -3637,6 +3642,7 @@ public class MainActivity extends Activity {
             return true;
         }
         resetIdle();
+        if (homeEditor != null) return homeEditor.dispatch(ev);   // the home editor is modal and D-pad only
         if (!replayingBack) navSound(this, ev);  // a replayed Back already clicked
         if (search != null && pickerLayer == search.layer && menuLayer == null) {
             return search.dispatch(ev) || super.dispatchKeyEvent(ev);
@@ -5702,13 +5708,25 @@ public class MainActivity extends Activity {
             sceneHome.refreshKeepWatching();
             sceneHome.rebuildDock();
             sceneHome.focusDock(0);
+            refreshSceneDashboard();      // widgets are per profile
         } else {
             focusIndex(0);
             loadHero();
+            refreshClassicDashboard();
         }
     }
 
     // ---------------------------------------------------------------- tvOS context menu
+
+    HomeEditor homeEditor;
+
+    /** Opens the full-screen home editor (dock order, More apps, widgets) for the current profile. */
+    void openHomeEditor() {
+        if (homeEditor != null) return;
+        closeMenu();
+        homeEditor = new HomeEditor(this);
+        homeEditor.show();
+    }
 
     FrameLayout menuLayer;
     View menuReturnFocus;

@@ -2378,6 +2378,15 @@ public class SettingsActivity extends Activity {
     private void subMenuCustomizeHome() {
         mainHeadView.setText(tr("Customize home screen", "Ana ekranı özelleştir"));
         backSubMenuRow();
+        section(tr("EDIT", "DÜZENLE"));
+        row("✎  " + tr("Edit home screen (rearrange apps & widgets)", "Ana ekranı düzenle (uygulamaları ve widget'ları sırala)"),
+                () -> "›",
+                () -> {
+                    startActivity(new Intent(this, MainActivity.class)
+                            .putExtra("edit_home", true)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                    finish();
+                });
         section(tr("APPS", "UYGULAMALAR"));
         row("▦  " + tr("Dock apps, order, hide & rename", "Dock uygulamaları, sıralama, gizleme ve yeniden adlandırma"),
                 () -> "›",

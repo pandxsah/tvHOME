@@ -118,7 +118,7 @@ public final class HomeDashboard {
     private HomeDashboard() {}
 
     private static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+        return Profiles.scoped(c, PREF);
     }
 
     public static boolean isEnabled(Context c) {
@@ -322,6 +322,57 @@ public final class HomeDashboard {
             host = null;
             cbs.clear();
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // WIDGET ORDER (per profile; edited from the home editor)
+    // -------------------------------------------------------------------------
+    private static final String KEY_WIDGET_ORDER = "widget_order";
+
+    /** Saved order of widget ids ("weather", "media", "app:<pkg>"), or empty for the default order. */
+    public static List<String> widgetOrder(Context c) {
+        List<String> out = new ArrayList<String>();
+        String raw = prefs(c).getString(KEY_WIDGET_ORDER, "");
+        if (raw != null) {
+            for (String id : raw.split(",")) if (!id.isEmpty()) out.add(id);
+        }
+        return out;
+    }
+
+    public static boolean saveWidgetOrder(Context c, List<String> ids) {
+        StringBuilder sb = new StringBuilder();
+        for (String id : ids) {
+            if (id == null || id.isEmpty() || id.indexOf(',') >= 0) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(id);
+        }
+        return prefs(c).edit().putString(KEY_WIDGET_ORDER, sb.toString()).commit();
+    }
+
+    /** Sorts ids by the saved order; ids that are not in it keep their relative order, after the saved ones. */
+    static void sortByWidgetOrder(Context c, List<String> ids) {
+        final List<String> saved = widgetOrder(c);
+        if (saved.isEmpty()) return;
+        final List<String> orig = new ArrayList<String>(ids);
+        Collections.sort(ids, new java.util.Comparator<String>() {
+            @Override
+            public int compare(String a, String b) {
+                int ia = saved.indexOf(a), ib = saved.indexOf(b);
+                if (ia < 0) ia = Integer.MAX_VALUE - 1000 + orig.indexOf(a);
+                if (ib < 0) ib = Integer.MAX_VALUE - 1000 + orig.indexOf(b);
+                return ia < ib ? -1 : (ia > ib ? 1 : 0);
+            }
+        });
+    }
+
+    /** Ids of the widgets that are enabled right now, in display order. */
+    public static List<String> orderedWidgetIds(Context c) {
+        List<String> ids = new ArrayList<String>();
+        if (isWidgetWeatherEnabled(c)) ids.add("weather");
+        if (isWidgetMediaEnabled(c)) ids.add("media");
+        for (String[] cw : customWidgets(c)) ids.add("app:" + cw[0]);
+        sortByWidgetOrder(c, ids);
+        return ids;
     }
 
     // -------------------------------------------------------------------------
@@ -1128,6 +1179,25 @@ public final class HomeDashboard {
             cards.add(createAppWidgetCard(host, cw[0], cw[1]));
             ids.add("app:" + cw[0]); names.add(cw[1]);
         }
+        {
+            List<String> sorted = new ArrayList<String>(ids);
+            sortByWidgetOrder(host, sorted);
+            if (!sorted.equals(ids)) {
+                List<View> nc = new ArrayList<View>();
+                List<String> nn = new ArrayList<String>();
+                for (String id : sorted) {
+                    int k = ids.indexOf(id);
+                    nc.add(cards.get(k));
+                    nn.add(names.get(k));
+                }
+                cards.clear();
+                cards.addAll(nc);
+                names.clear();
+                names.addAll(nn);
+                ids.clear();
+                ids.addAll(sorted);
+            }
+        }
         if (outCards != null) {
             outCards.clear();
             outCards.addAll(cards);
@@ -1337,7 +1407,7 @@ public final class HomeDashboard {
 
     private static View createMediaWidgetCard(final MainActivity host) {
         final FrameLayout card = createBaseGlassCard(host, 0xFFF472B6);
-        final android.content.SharedPreferences sp = host.getSharedPreferences(MediaCard.P, Context.MODE_PRIVATE);
+        final android.content.SharedPreferences sp = Profiles.scoped(host, MediaCard.P);
 
         LinearLayout row = new LinearLayout(host);
         row.setOrientation(LinearLayout.HORIZONTAL);
