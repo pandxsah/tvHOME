@@ -111,31 +111,56 @@ public final class AppUpdater {
         return s;
     }
 
-    /** Returns true if remoteVer is strictly newer than currentVer (e.g. "2.0.4" > "2.0.3"). */
+    /**
+     * Returns true if remoteVer is strictly newer than currentVer. Numeric parts compare first
+     * (1.5.0 > 1.4.2); on equal numbers a final release is newer than any "-rcN" of it, and
+     * "-rc2" is newer than "-rc1".
+     */
     public static boolean isNewerVersion(String currentVer, String remoteVer) {
         String c = cleanVersion(currentVer);
         String r = cleanVersion(remoteVer);
         if (r.isEmpty()) return false;
         if (c.isEmpty()) return true;
         if (c.equals(r)) return false;
-        String[] cp = c.split("[^0-9]+");
-        String[] rp = r.split("[^0-9]+");
-        int len = Math.max(cp.length, rp.length);
+        return compareVersions(r, c) > 0;
+    }
+
+    /** Orders versions like "1.5.0-rc1" < "1.5.0" < "1.5.1". */
+    static int compareVersions(String a, String b) {
+        int dashA = a.indexOf('-'), dashB = b.indexOf('-');
+        String coreA = dashA >= 0 ? a.substring(0, dashA) : a;
+        String coreB = dashB >= 0 ? b.substring(0, dashB) : b;
+        String preA = dashA >= 0 ? a.substring(dashA + 1) : "";
+        String preB = dashB >= 0 ? b.substring(dashB + 1) : "";
+        String[] ap = coreA.split("[^0-9]+");
+        String[] bp = coreB.split("[^0-9]+");
+        int len = Math.max(ap.length, bp.length);
         for (int i = 0; i < len; i++) {
-            int cv = 0;
-            int rv = 0;
-            try {
-                if (i < cp.length && !cp[i].isEmpty()) cv = Integer.parseInt(cp[i]);
-            } catch (NumberFormatException ignored) {
-            }
-            try {
-                if (i < rp.length && !rp[i].isEmpty()) rv = Integer.parseInt(rp[i]);
-            } catch (NumberFormatException ignored) {
-            }
-            if (rv > cv) return true;
-            if (rv < cv) return false;
+            int av = numAt(ap, i);
+            int bv = numAt(bp, i);
+            if (av != bv) return av > bv ? 1 : -1;
         }
-        return false;
+        // Same numbers: a version without a pre-release tag is newer than one with it.
+        if (preA.isEmpty() && preB.isEmpty()) return 0;
+        if (preA.isEmpty()) return 1;
+        if (preB.isEmpty()) return -1;
+        String[] pa = preA.split("[^0-9]+");
+        String[] pb = preB.split("[^0-9]+");
+        int pl = Math.max(pa.length, pb.length);
+        for (int i = 0; i < pl; i++) {
+            int av = numAt(pa, i);
+            int bv = numAt(pb, i);
+            if (av != bv) return av > bv ? 1 : -1;
+        }
+        return 0;
+    }
+
+    private static int numAt(String[] parts, int i) {
+        try {
+            if (i < parts.length && !parts[i].isEmpty()) return Integer.parseInt(parts[i]);
+        } catch (NumberFormatException ignored) {
+        }
+        return 0;
     }
 
     /**
@@ -175,7 +200,7 @@ public final class AppUpdater {
                 }
                 String cleanTag = cleanVersion(tag);
                 String changelog = json.optString("body", "").trim();
-                String apkUrl = GITHUB_FALLBACK_APK;
+                String apkUrl = "";
                 JSONArray assets = json.optJSONArray("assets");
                 if (assets != null) {
                     for (int i = 0; i < assets.length(); i++) {
@@ -188,6 +213,9 @@ public final class AppUpdater {
                             break;
                         }
                     }
+                }
+                if (apkUrl.isEmpty()) {
+                    throw new Exception("Release " + cleanTag + " has no APK attached");
                 }
                 prefs(appCtx).edit()
                         .putString(KEY_LATEST_VER, cleanTag)
@@ -252,8 +280,9 @@ public final class AppUpdater {
             if (activity.isFinishing()) return;
             if (!success) {
                 Toast.makeText(activity,
-                        I18n.s(activity, "Could not check for updates.", "Güncellemeler kontrol edilemedi."),
-                        Toast.LENGTH_SHORT).show();
+                        I18n.s(activity, "Could not check for updates.", "Güncellemeler kontrol edilemedi.")
+                                + (errorMsg != null && errorMsg.startsWith("Release ") ? " " + errorMsg : ""),
+                        Toast.LENGTH_LONG).show();
                 return;
             }
             String cur = getCurrentVersion(activity);
@@ -601,6 +630,7 @@ public final class AppUpdater {
                 if (!apkFile.exists() || apkFile.length() < 10_000) {
                     throw new Exception("Downloaded APK invalid");
                 }
+                verifyDownloadedApk(appCtx, apkFile);
                 // Make readable for shell/system installer if needed
                 try {
                     appCtx.getCacheDir().setExecutable(true, false);
@@ -641,6 +671,23 @@ public final class AppUpdater {
                 if (conn != null) conn.disconnect();
             }
         }, "github-apk-download").start();
+    }
+
+    /** Rejects a download that is not a newer build of this app (Android still enforces the signature). */
+    private static void verifyDownloadedApk(Context c, File apk) throws Exception {
+        PackageInfo got = c.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        if (got == null) throw new Exception("Downloaded file is not a valid APK");
+        if (!c.getPackageName().equals(got.packageName)) {
+            apk.delete();
+            throw new Exception("Downloaded APK is for a different app");
+        }
+        PackageInfo cur = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+        long gotCode = android.os.Build.VERSION.SDK_INT >= 28 ? got.getLongVersionCode() : got.versionCode;
+        long curCode = android.os.Build.VERSION.SDK_INT >= 28 ? cur.getLongVersionCode() : cur.versionCode;
+        if (gotCode <= curCode) {
+            apk.delete();
+            throw new Exception("Downloaded APK is not newer than the installed version");
+        }
     }
 
     private static void copyFile(File src, File dst) throws Exception {

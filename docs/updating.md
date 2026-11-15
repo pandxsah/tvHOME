@@ -14,7 +14,7 @@ TV Home compares the installed version name with the latest release tag on this 
 
 ## As the maintainer: publishing a release
 
-1. Bump the version in `build.sh` (`VERSION_CODE` must go up every time, `VERSION_NAME` is shown to users).
+1. Bump the version in `version.properties` (`VERSION_CODE` must go up for every APK you hand out, `VERSION_NAME` is shown to users). Publish release candidates as GitHub prereleases; the in-app updater only follows the latest full release, and every release must have an `.apk` attached.
 2. Build and sign the APK (see [building.md](building.md)).
 3. On GitHub: **Releases → Draft a new release**.
 4. Tag: `v` + the version name, for example `v1.4`. Add short release notes. They are shown as the changelog in the app.
