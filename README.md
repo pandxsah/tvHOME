@@ -16,7 +16,7 @@ TV Home is a fork of [tvOS Launcher](https://github.com/techgenius1/tvOS-Launche
 
 **What this fork adds**
 
-- **Auto music widget.** When a music app you choose (Spotify, YouTube Music, JioSaavn, VLC and others) starts playing, a now-playing widget appears on the home screen with artwork, title and artist. Press OK to play or pause; hold OK for next/previous track or to remove it. It disappears when playback stops. Choose which apps trigger it in Settings.
+- **Auto music widget.** When a music app you choose (Spotify, YouTube Music, JioSaavn, VLC and others) starts playing, a now-playing widget appears on the home screen with artwork, title and artist. Use Left/Right to pick previous, play/pause or next and press OK; hold OK to remove it. It disappears when playback stops. Choose which apps trigger it in Settings.
 - **Weather-focused home.** The prayer times, football and "most watched" widgets were removed from this fork.
 - **Bing Daily Wallpaper** as an extra wallpaper source (Settings → Look → Reddit/online wallpapers).
 - **App widgets.** Add a tile for any installed app from Settings.

@@ -1164,6 +1164,7 @@ public final class HomeDashboard {
                         @Override
                         public boolean onKey(View v, int keyCode, KeyEvent event) {
                             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                            if (mediaCardKey(v, keyCode, true)) return true;
                             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
                                 if (idx > 0) {
                                     cards.get(idx - 1).requestFocus();
@@ -1249,14 +1250,41 @@ public final class HomeDashboard {
         static final String P = "media_widget_last";
     }
 
-    /** Draws a play triangle or pause bars. */
-    private static final class PlayPauseView extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        boolean playing;
+    /** Selected control inside the focused media card: 0 previous, 1 play/pause, 2 next. */
+    static final class MediaNav {
+        int sel = 1;
+        Runnable repaint;
+    }
 
-        PlayPauseView(Context c) {
+    /** Left/Right inside the media card move between its three controls. Returns true if the key was used. */
+    public static boolean mediaCardKey(View card, int keyCode, boolean down) {
+        Object tag = card == null ? null : card.getTag();
+        if (!(tag instanceof MediaNav)) return false;
+        MediaNav n = (MediaNav) tag;
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && n.sel > 0) {
+            if (down) { n.sel--; if (n.repaint != null) n.repaint.run(); }
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && n.sel < 2) {
+            if (down) { n.sel++; if (n.repaint != null) n.repaint.run(); }
+            return true;
+        }
+        return false;
+    }
+
+    /** Previous / play-pause / next glyph, drawn so it does not depend on font support. */
+    private static final class ControlIcon extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final int kind;
+        boolean playing;
+        boolean selected;
+
+        ControlIcon(Context c, int kind) {
             super(c);
+            this.kind = kind;
             p.setColor(Color.WHITE);
+            ring.setColor(0x44FFFFFF);
         }
 
         void setPlaying(boolean pl) {
@@ -1264,20 +1292,45 @@ public final class HomeDashboard {
             invalidate();
         }
 
+        void setSelected2(boolean sel) {
+            selected = sel;
+            invalidate();
+        }
+
+        private void tri(Canvas cv, float x0, float x1, float w, float h, boolean right) {
+            Path t = new Path();
+            if (right) {
+                t.moveTo(x0, h * 0.28f);
+                t.lineTo(x1, h * 0.5f);
+                t.lineTo(x0, h * 0.72f);
+            } else {
+                t.moveTo(x1, h * 0.28f);
+                t.lineTo(x0, h * 0.5f);
+                t.lineTo(x1, h * 0.72f);
+            }
+            t.close();
+            cv.drawPath(t, p);
+        }
+
         @Override
         protected void onDraw(Canvas cv) {
             float w = getWidth(), h = getHeight();
-            if (playing) {
-                float bw = w * 0.2f;
-                cv.drawRoundRect(new RectF(w * 0.24f, h * 0.2f, w * 0.24f + bw, h * 0.8f), bw / 3, bw / 3, p);
-                cv.drawRoundRect(new RectF(w * 0.56f, h * 0.2f, w * 0.56f + bw, h * 0.8f), bw / 3, bw / 3, p);
+            p.setAlpha(selected ? 255 : 170);
+            if (selected) cv.drawCircle(w / 2f, h / 2f, Math.min(w, h) / 2f, ring);
+            if (kind == 1) {
+                if (playing) {
+                    float bw = w * 0.17f;
+                    cv.drawRoundRect(new RectF(w * 0.30f, h * 0.26f, w * 0.30f + bw, h * 0.74f), bw / 3, bw / 3, p);
+                    cv.drawRoundRect(new RectF(w * 0.53f, h * 0.26f, w * 0.53f + bw, h * 0.74f), bw / 3, bw / 3, p);
+                } else {
+                    tri(cv, w * 0.36f, w * 0.72f, w, h, true);
+                }
+            } else if (kind == 2) {
+                tri(cv, w * 0.26f, w * 0.58f, w, h, true);
+                cv.drawRect(w * 0.62f, h * 0.28f, w * 0.68f, h * 0.72f, p);
             } else {
-                Path t = new Path();
-                t.moveTo(w * 0.3f, h * 0.18f);
-                t.lineTo(w * 0.82f, h * 0.5f);
-                t.lineTo(w * 0.3f, h * 0.82f);
-                t.close();
-                cv.drawPath(t, p);
+                tri(cv, w * 0.42f, w * 0.74f, w, h, false);
+                cv.drawRect(w * 0.32f, h * 0.28f, w * 0.38f, h * 0.72f, p);
             }
         }
     }
@@ -1323,7 +1376,7 @@ public final class HomeDashboard {
         final TextView hint = new TextView(host);
         hint.setTextColor(0x77FFFFFF);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        hint.setText("OK play/pause  \u00b7  hold OK for next/previous");
+        hint.setText("\u25c0 \u25b6 choose  \u00b7  OK select  \u00b7  hold OK remove");
         hint.setSingleLine(true);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1333,10 +1386,33 @@ public final class HomeDashboard {
         clp.leftMargin = dp(host, 10);
         row.addView(col, clp);
 
-        final PlayPauseView pp = new PlayPauseView(host);
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(host, 34), dp(host, 34));
-        plp.leftMargin = dp(host, 6);
-        row.addView(pp, plp);
+        final ControlIcon prevIcon = new ControlIcon(host, 0);
+        final ControlIcon pp = new ControlIcon(host, 1);
+        final ControlIcon nextIcon = new ControlIcon(host, 2);
+        final ControlIcon[] icons = {prevIcon, pp, nextIcon};
+        for (int i = 0; i < 3; i++) {
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(host, 30), dp(host, 30));
+            plp.leftMargin = dp(host, i == 0 ? 6 : 2);
+            row.addView(icons[i], plp);
+        }
+        final MediaNav nav = new MediaNav();
+        card.setTag(nav);
+        nav.repaint = new Runnable() {
+            @Override
+            public void run() {
+                boolean f = card.hasFocus();
+                for (int i = 0; i < 3; i++) icons[i].setSelected2(f && nav.sel == i);
+            }
+        };
+        final View.OnFocusChangeListener baseFocus = card.getOnFocusChangeListener();
+        card.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean has) {
+                if (baseFocus != null) baseFocus.onFocusChange(v, has);
+                if (has) nav.sel = 1;
+                nav.repaint.run();
+            }
+        });
 
         card.addView(row, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER_VERTICAL));
@@ -1481,6 +1557,14 @@ public final class HomeDashboard {
             @Override
             public void onClick(View v) {
                 android.media.session.MediaController mc = MediaCard.current;
+                if (mc != null && nav.sel == 0) {
+                    mc.getTransportControls().skipToPrevious();
+                    return;
+                }
+                if (mc != null && nav.sel == 2) {
+                    mc.getTransportControls().skipToNext();
+                    return;
+                }
                 if (mc != null) {
                     android.media.session.PlaybackState st = mc.getPlaybackState();
                     boolean playing = st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING;

@@ -4,7 +4,7 @@ Features marked **New** were added in this fork. The rest comes from [tvOS Launc
 
 ## Home screen
 
-- **New: Auto music widget.** Appears while a chosen music app plays and shows artwork, title and artist. OK plays or pauses; hold OK for next/previous or remove. Choose the apps in Settings → Home screen widgets → Music apps. Needs notification access.
+- **New: Auto music widget.** Appears while a chosen music app plays and shows artwork, title and artist. Left/Right choose previous, play/pause or next and OK presses it; hold OK to remove. Choose the apps in Settings → Home screen widgets → Music apps. Needs notification access.
 - **New: App widgets.** Add a tile that opens any installed app (Settings → Home screen widgets → Add widget).
 - **New: Remove widgets in place.** Hold OK on a widget.
 - Weather widget with current conditions and tomorrow's forecast.

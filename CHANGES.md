@@ -7,7 +7,7 @@
 
 ## Added in TV Home
 
-- Auto music widget: appears while a chosen music app plays, with play/pause and previous/next; choose apps in Settings.
+- Auto music widget: appears while a chosen music app plays, with previous, play/pause and next buttons (Left/Right to choose, OK to press); choose apps in Settings.
 - Removed the Prayer times, Football and Most watched widgets.
 - Bing Daily Wallpaper as an online wallpaper source.
 - Custom app widgets; hold OK on a widget to remove it.

@@ -2939,6 +2939,7 @@ public class MainActivity extends Activity {
         }
         int dashIdx = classicDashboardCards.indexOf(f);
         if (dashIdx >= 0) {
+            if (HomeDashboard.mediaCardKey(f, k, down)) return true;
             if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
                 if (down && dashIdx > 0) classicDashboardCards.get(dashIdx - 1).requestFocus();
                 return true;

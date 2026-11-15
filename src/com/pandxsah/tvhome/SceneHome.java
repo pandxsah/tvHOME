@@ -2694,6 +2694,7 @@ final class SceneHome {
         // Home Dashboard navigation
         int dbIdx = dashboardCards.indexOf(f);
         if (dbIdx >= 0) {
+            if (HomeDashboard.mediaCardKey(f, k, down)) return true;
             if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
                 if (down && dbIdx > 0) dashboardCards.get(dbIdx - 1).requestFocus();
                 return true;
