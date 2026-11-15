@@ -2407,6 +2407,39 @@ public class SettingsActivity extends Activity {
     private void subMenuMusicApps() {
         mainHeadView.setText(tr("Music apps", "Müzik uygulamaları"));
         backSubMenuRow();
+        section(tr("STATUS", "DURUM"));
+        String enabledListeners = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        final boolean hasAccess = enabledListeners != null && enabledListeners.contains(getPackageName());
+        row(tr("Notification access", "Bildirim erişimi"),
+                () -> hasAccess ? tr("Granted", "Verildi") : tr("NOT granted - OK to open settings", "Verilmedi - ayarları açmak için OK"),
+                () -> {
+                    try {
+                        startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+                    } catch (Throwable t1) {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+        String sessionsText = "";
+        try {
+            android.media.session.MediaSessionManager msm = getSystemService(android.media.session.MediaSessionManager.class);
+            List<android.media.session.MediaController> l = msm.getActiveSessions(
+                    new android.content.ComponentName(this, MediaWatchService.class));
+            StringBuilder sb = new StringBuilder();
+            for (android.media.session.MediaController mc : l) {
+                android.media.session.PlaybackState st = mc.getPlaybackState();
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(mc.getPackageName()).append(" (").append(st == null ? "no state" : "state " + st.getState()).append(")");
+            }
+            sessionsText = sb.length() == 0 ? tr("none right now", "şu an yok") : sb.toString();
+        } catch (SecurityException se) {
+            sessionsText = tr("cannot read: notification access needed", "okunamıyor: bildirim erişimi gerekli");
+        } catch (Throwable th) {
+            sessionsText = "error: " + th.getClass().getSimpleName();
+        }
+        infoNote(tr("Active media sessions: ", "Etkin medya oturumları: ") + sessionsText);
         section(tr("INSTALLED APPS", "YÜKLÜ UYGULAMALAR"));
         PackageManager pm = getPackageManager();
         Set<String> seen = new HashSet<>();
