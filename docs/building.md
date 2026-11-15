@@ -30,7 +30,7 @@ export KEYSTORE_PASS=your-keystore-password
 ./build.sh
 ```
 
-Output: `build/TVHome.apk`. Override `VERSION_CODE` and `VERSION_NAME` on the command line to change the version.
+Output: `build/TVHome.apk`. The version comes from `version.properties`; `VERSION_CODE` / `VERSION_NAME` in the environment override it. Run `tools/check.sh` afterwards (ASM verifier, call resolution, no `invoke-custom`, signer check). These checks do not replace testing on the TV.
 
 Install it with `adb install -r build/TVHome.apk`.
 

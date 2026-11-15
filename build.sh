@@ -7,8 +7,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 ANDROID_JAR="${ANDROID_JAR:?set ANDROID_JAR to an API 34 android.jar (see docs/building.md)}"
-VERSION_CODE="${VERSION_CODE:-16}"
-VERSION_NAME="${VERSION_NAME:-1.3.1}"
+# Version comes from version.properties; VERSION_NAME / VERSION_CODE in the environment override it.
+prop() { grep -E "^$1=" version.properties | head -1 | cut -d= -f2- | tr -d '\r'; }
+VERSION_CODE="${VERSION_CODE:-$(prop VERSION_CODE)}"
+VERSION_NAME="${VERSION_NAME:-$(prop VERSION_NAME)}"
+: "${VERSION_CODE:?missing VERSION_CODE (version.properties)}" "${VERSION_NAME:?missing VERSION_NAME (version.properties)}"
 ASM=/usr/share/java/asm-9.7.jar:/usr/share/java/asm-commons-9.7.jar:/usr/share/java/asm-tree-9.7.jar:/usr/share/java/asm-analysis-9.7.jar
 B=build
 rm -rf "$B" && mkdir -p "$B/gen" "$B/classes" "$B/desugared" "$B/dex" "$B/tool"
