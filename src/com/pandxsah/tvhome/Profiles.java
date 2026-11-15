@@ -194,6 +194,11 @@ final class Profiles {
         for (Profile p : ps) if (!p.id.equals(id)) keep.add(p);
         save(c, keep);
         c.getSharedPreferences(prefsName(id), Context.MODE_PRIVATE).edit().clear().apply();
+        if (!"p1".equals(id)) {
+            for (String base : SCOPED_BASES) {
+                c.getSharedPreferences(scopedName(base, id), Context.MODE_PRIVATE).edit().clear().apply();
+            }
+        }
         new java.io.File(c.getFilesDir(), continueFile(id)).delete();
         if (current(c).id.equals(id) || store(c).getString("current", "p1").equals(id)) setCurrent(c, keep.get(0).id);
     }
@@ -213,6 +218,25 @@ final class Profiles {
     static String continueFile(String id) {
         return id.equals("p1") ? "continue.json" : "continue_" + id + ".json";
     }
+
+    /** Id of the current profile, read cheaply (no list parsing). */
+    static String currentId(Context c) {
+        String id = store(c).getString("current", "p1");
+        return id == null || id.isEmpty() ? "p1" : id;
+    }
+
+    /** Name of a per-profile preference file: the first profile keeps the original name, so nothing is lost. */
+    static String scopedName(String base, String profileId) {
+        return "p1".equals(profileId) ? base : base + "_" + profileId;
+    }
+
+    /** Preference file `base` as seen by the current profile (dashboard, scenes, music widget memory). */
+    static SharedPreferences scoped(Context c, String base) {
+        return c.getSharedPreferences(scopedName(base, currentId(c)), Context.MODE_PRIVATE);
+    }
+
+    /** Preference files that belong to a profile, besides its home layout. */
+    static final String[] SCOPED_BASES = {"home_dashboard_prefs", "settings", "media_widget_last"};
 
     /** Layout/background preferences of the current profile. */
     static SharedPreferences homePrefs(Context c) {

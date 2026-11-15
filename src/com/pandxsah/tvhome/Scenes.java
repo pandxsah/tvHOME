@@ -332,7 +332,7 @@ public final class Scenes {
     }
 
     private static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        return Profiles.scoped(c, "settings");
     }
 
     public static String getLook(Context c) {
