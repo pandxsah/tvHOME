@@ -16,12 +16,13 @@ TV Home is a fork of [tvOS Launcher](https://github.com/techgenius1/tvOS-Launche
 
 **What this fork adds**
 
-- **Media player widget.** Shows whatever is playing in any app (Spotify, YouTube Music, VLC and others) with artwork, title and artist. Press OK to play or pause. Hold OK for next/previous track or to remove it. When nothing is active it shows the last thing you played and OK opens that app.
-- **Weather-only home by default.** Prayer times, football and "most watched" widgets are off unless you turn them on.
+- **Auto music widget.** When a music app you choose (Spotify, YouTube Music, JioSaavn, VLC and others) starts playing, a now-playing widget appears on the home screen with artwork, title and artist. Press OK to play or pause; hold OK for next/previous track or to remove it. It disappears when playback stops. Choose which apps trigger it in Settings.
+- **Weather-focused home.** The prayer times, football and "most watched" widgets were removed from this fork.
+- **Bing Daily Wallpaper** as an extra wallpaper source (Settings → Look → Reddit/online wallpapers).
 - **App widgets.** Add a tile for any installed app from Settings.
 - **Hold OK on a widget to remove it**, then add it back from Settings.
-- **Customize home screen hub.** One screen for dock apps, dock size, widgets and wallpaper. Press OK on the home screen to open it.
-- **Navigation that follows the screen layout.** Dock → widgets → home screen → top-right buttons. Press Down on the dock to open all apps.
+- **Customize home screen hub.** One screen for dock apps, dock size, widgets and wallpaper, opened from the Settings button on the home screen.
+- **Navigation that follows the screen layout.** Dock → widgets → top-right buttons. Press Down on the dock to open all apps.
 - **Update from Settings.** Checks this repository's [Releases](../../releases) and installs the new APK. No cable or adb needed after the first install.
 - **On-screen crash report.** If the launcher crashes, the next launch shows the error so you can report it without a computer.
 

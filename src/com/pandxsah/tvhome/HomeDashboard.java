@@ -178,11 +178,150 @@ public final class HomeDashboard {
     }
 
     public static boolean hasAnyWidgetEnabled(Context c) {
-        return isEnabled(c) && (isWidgetMediaEnabled(c) || isWidgetPrayerEnabled(c)
-                || isWidgetFootballEnabled(c)
-                || isWidgetReleasesEnabled(c)
+        return isEnabled(c) && (isWidgetMediaEnabled(c)
                 || isWidgetWeatherEnabled(c)
                 || !customWidgets(c).isEmpty());
+    }
+
+    // -------------------------------------------------------------------------
+    // AUTO MUSIC WIDGET: appears while a chosen music app is playing
+    // -------------------------------------------------------------------------
+    private static final String KEY_MUSIC_APPS = "music_apps_set";
+    public static final String[] KNOWN_MUSIC_APPS = {
+        "com.spotify.music", "com.spotify.tv.android", "com.google.android.apps.youtube.music",
+        "com.amazon.mp3", "com.jio.media.jiobeats", "com.gaana", "com.bsbportal.music",
+        "com.apple.android.music", "com.aspiro.tidal", "deezer.android.app", "org.videolan.vlc",
+        "com.soundcloud.android", "in.startv.hotstar.music"
+    };
+
+    public static java.util.Set<String> musicApps(Context c) {
+        java.util.Set<String> raw = prefs(c).getStringSet(KEY_MUSIC_APPS, null);
+        if (raw != null) return new HashSet<String>(raw);
+        return new HashSet<String>(java.util.Arrays.asList(KNOWN_MUSIC_APPS));
+    }
+
+    public static boolean isMusicApp(Context c, String pkg) {
+        return musicApps(c).contains(pkg);
+    }
+
+    public static void toggleMusicApp(Context c, String pkg) {
+        java.util.Set<String> cur = musicApps(c);
+        if (!cur.remove(pkg)) cur.add(pkg);
+        prefs(c).edit().putStringSet(KEY_MUSIC_APPS, cur).apply();
+    }
+
+    /** The controller of a chosen music app that is playing (preferred) or paused, else null. */
+    public static android.media.session.MediaController activeMusicController(Context c) {
+        try {
+            android.media.session.MediaSessionManager msm = c.getSystemService(android.media.session.MediaSessionManager.class);
+            java.util.List<android.media.session.MediaController> l =
+                    msm.getActiveSessions(new android.content.ComponentName(c, MediaWatchService.class));
+            java.util.Set<String> allowed = musicApps(c);
+            android.media.session.MediaController paused = null;
+            for (android.media.session.MediaController mc : l) {
+                if (!allowed.contains(mc.getPackageName())) continue;
+                android.media.session.PlaybackState st = mc.getPlaybackState();
+                if (st == null) continue;
+                int state = st.getState();
+                if (state == android.media.session.PlaybackState.STATE_PLAYING
+                        || state == android.media.session.PlaybackState.STATE_BUFFERING) return mc;
+                if (state == android.media.session.PlaybackState.STATE_PAUSED && paused == null) paused = mc;
+            }
+            return paused;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Watches media sessions while the home screen is in front and rebuilds the widget row when music starts or stops. */
+    public static final class MediaAuto {
+        private static android.media.session.MediaSessionManager.OnActiveSessionsChangedListener listener;
+        private static final java.util.Map<android.media.session.MediaSession.Token, android.media.session.MediaController.Callback> cbs =
+                new java.util.HashMap<android.media.session.MediaSession.Token, android.media.session.MediaController.Callback>();
+        private static boolean last;
+        static boolean shown;
+        private static MainActivity host;
+
+        private MediaAuto() {}
+
+        public static void start(final MainActivity h) {
+            stop();
+            host = h;
+            last = activeMusicController(h) != null;
+            if (isWidgetMediaEnabled(h) && last != shown) {
+                MAIN.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (Scenes.isScenesLook(h)) h.refreshSceneDashboard();
+                        else h.refreshClassicDashboard();
+                    }
+                });
+            }
+            try {
+                final android.media.session.MediaSessionManager msm = h.getSystemService(android.media.session.MediaSessionManager.class);
+                final android.content.ComponentName cn = new android.content.ComponentName(h, MediaWatchService.class);
+                listener = new android.media.session.MediaSessionManager.OnActiveSessionsChangedListener() {
+                    @Override
+                    public void onActiveSessionsChanged(java.util.List<android.media.session.MediaController> l) {
+                        hook(l);
+                        check();
+                    }
+                };
+                msm.addOnActiveSessionsChangedListener(listener, cn);
+                hook(msm.getActiveSessions(cn));
+            } catch (Throwable ignored) {
+            }
+        }
+
+        private static void hook(java.util.List<android.media.session.MediaController> l) {
+            for (final android.media.session.MediaController mc : l) {
+                if (cbs.containsKey(mc.getSessionToken())) continue;
+                android.media.session.MediaController.Callback cb = new android.media.session.MediaController.Callback() {
+                    @Override
+                    public void onPlaybackStateChanged(android.media.session.PlaybackState st) {
+                        check();
+                    }
+
+                    @Override
+                    public void onSessionDestroyed() {
+                        check();
+                    }
+                };
+                try {
+                    mc.registerCallback(cb);
+                    cbs.put(mc.getSessionToken(), cb);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+
+        private static void check() {
+            final MainActivity h = host;
+            if (h == null || !isWidgetMediaEnabled(h)) return;
+            boolean now = activeMusicController(h) != null;
+            if (now == last) return;
+            last = now;
+            MAIN.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (Scenes.isScenesLook(h)) h.refreshSceneDashboard();
+                    else h.refreshClassicDashboard();
+                }
+            });
+        }
+
+        public static void stop() {
+            try {
+                if (host != null && listener != null) {
+                    host.getSystemService(android.media.session.MediaSessionManager.class)
+                            .removeOnActiveSessionsChangedListener(listener);
+                }
+            } catch (Throwable ignored) {
+            }
+            listener = null;
+            host = null;
+            cbs.clear();
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -974,26 +1113,17 @@ public final class HomeDashboard {
         final List<String> ids = new ArrayList<String>();
         final List<String> names = new ArrayList<String>();
 
-        if (isWidgetPrayerEnabled(host)) {
-            cards.add(createPrayerWidgetCard(host));
-            ids.add("prayer"); names.add(I18n.t(host, "dash_prayer_times"));
-        }
-        if (isWidgetFootballEnabled(host)) {
-            cards.add(createFootballWidgetCard(host));
-            ids.add("football"); names.add(I18n.t(host, "dash_football"));
-        }
-        if (isWidgetReleasesEnabled(host)) {
-            cards.add(createReleasesWidgetCard(host));
-            ids.add("releases"); names.add(I18n.t(host, "dash_latest_releases"));
-        }
         if (isWidgetWeatherEnabled(host)) {
             cards.add(createWeatherWidgetCard(host, nav));
             ids.add("weather"); names.add(I18n.t(host, "weather"));
         }
-        if (isWidgetMediaEnabled(host)) {
+        boolean mediaShown = false;
+        if (isWidgetMediaEnabled(host) && activeMusicController(host) != null) {
             cards.add(createMediaWidgetCard(host));
-            ids.add("media"); names.add("Media player");
+            ids.add("media"); names.add("Now playing");
+            mediaShown = true;
         }
+        MediaAuto.shown = mediaShown;
         for (String[] cw : customWidgets(host)) {
             cards.add(createAppWidgetCard(host, cw[0], cw[1]));
             ids.add("app:" + cw[0]); names.add(cw[1]);
@@ -1193,7 +1323,7 @@ public final class HomeDashboard {
         final TextView hint = new TextView(host);
         hint.setTextColor(0x77FFFFFF);
         hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        hint.setText("OK play/pause  \u00b7  hold OK for next/prev");
+        hint.setText("OK play/pause  \u00b7  hold OK for next/previous");
         hint.setSingleLine(true);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1245,19 +1375,7 @@ public final class HomeDashboard {
         refresh[0] = new Runnable() {
             @Override
             public void run() {
-                android.media.session.MediaController pick = null;
-                try {
-                    java.util.List<android.media.session.MediaController> l = msm.getActiveSessions(listener);
-                    for (android.media.session.MediaController mc : l) {
-                        android.media.session.PlaybackState st = mc.getPlaybackState();
-                        if (st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING) {
-                            pick = mc;
-                            break;
-                        }
-                    }
-                    if (pick == null && !l.isEmpty()) pick = l.get(0);
-                } catch (Throwable ignored) {
-                }
+                android.media.session.MediaController pick = activeMusicController(host);
                 if (bound[0] != null && (pick == null || !bound[0].getSessionToken().equals(pick.getSessionToken()))) {
                     try {
                         bound[0].unregisterCallback(cb);

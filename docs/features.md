@@ -4,18 +4,18 @@ Features marked **New** were added in this fork. The rest comes from [tvOS Launc
 
 ## Home screen
 
-- **New: Media player widget.** Artwork, title, artist and app name of the current or last-played media from any app. OK plays or pauses; hold OK for next/previous or remove. Needs notification access.
+- **New: Auto music widget.** Appears while a chosen music app plays and shows artwork, title and artist. OK plays or pauses; hold OK for next/previous or remove. Choose the apps in Settings → Home screen widgets → Music apps. Needs notification access.
 - **New: App widgets.** Add a tile that opens any installed app (Settings → Home screen widgets → Add widget).
 - **New: Remove widgets in place.** Hold OK on a widget.
 - Weather widget with current conditions and tomorrow's forecast.
-- Optional widgets, off by default in this fork: Prayer times, Football matches, Most watched.
 - Two looks: **Night Scenes** (layered wallpapers and a big glass clock) and **Classic**.
 - Liquid Glass dock with adjustable size, app renaming, hiding and moving.
 - Continue Watching and a search panel.
+- **New: Bing Daily Wallpaper** as an additional online wallpaper source.
 
 ## Navigation
 
-- **New:** Dock → widgets → home screen → top-right buttons. The home-screen stop shows "OK · Customize home screen".
+- **New:** Dock → widgets → top-right buttons.
 - **New:** Down on the dock opens all apps.
 - **New: Customize home screen hub** (dock apps, dock size, widgets, wallpaper).
 

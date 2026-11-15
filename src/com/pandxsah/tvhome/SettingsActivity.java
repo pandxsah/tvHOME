@@ -2278,6 +2278,8 @@ public class SettingsActivity extends Activity {
             subMenuReleasesCountries();
         } else if ("customize_home".equals(subId)) {
             subMenuCustomizeHome();
+        } else if ("music_apps".equals(subId)) {
+            subMenuMusicApps();
         } else if ("add_widget".equals(subId)) {
             subMenuAddWidget();
         } else if (subId.startsWith("custom_wall:")) {
@@ -2402,6 +2404,37 @@ public class SettingsActivity extends Activity {
                 "İpucu: ana ekranda bir widget veya uygulamada OK'e basılı tutarak kaldırabilir veya taşıyabilirsiniz."));
     }
 
+    private void subMenuMusicApps() {
+        mainHeadView.setText(tr("Music apps", "Müzik uygulamaları"));
+        backSubMenuRow();
+        section(tr("INSTALLED APPS", "YÜKLÜ UYGULAMALAR"));
+        PackageManager pm = getPackageManager();
+        Set<String> seen = new HashSet<>();
+        List<String[]> apps = new ArrayList<>();
+        String[] cats = {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER};
+        for (String cat : cats) {
+            for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(cat), 0)) {
+                if (ri == null || ri.activityInfo == null) continue;
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
+                apps.add(new String[]{pkg, ri.loadLabel(pm).toString()});
+            }
+        }
+        Collections.sort(apps, (a, b) -> {
+            boolean ca = HomeDashboard.isMusicApp(this, a[0]), cb = HomeDashboard.isMusicApp(this, b[0]);
+            if (ca != cb) return ca ? -1 : 1;
+            return a[1].compareToIgnoreCase(b[1]);
+        });
+        for (final String[] a : apps) {
+            choiceRow(a[1], a[0], HomeDashboard.isMusicApp(this, a[0]), () -> {
+                HomeDashboard.toggleMusicApp(this, a[0]);
+                rebuildMainRows();
+            });
+        }
+        infoNote(tr("Tick the apps that should trigger the music widget. Spotify, YouTube Music, JioSaavn, Gaana, Wynk and VLC are on by default when installed.",
+                "Müzik widget'ını tetikleyecek uygulamaları işaretleyin."));
+    }
+
     private void subMenuAddWidget() {
         mainHeadView.setText(tr("Add widget", "Widget ekle"));
         backSubMenuRow();
@@ -2447,25 +2480,7 @@ public class SettingsActivity extends Activity {
                     refreshAll();
                 });
 
-        section(tr("DASHBOARD WIDGETS (4 HORIZONTAL TILES)", "PANEL WIDGET'LARI (4 YATAY KUTU)"));
-        row("🕌  " + I18n.t(this, "dash_prayer_times"),
-                () -> HomeDashboard.isWidgetPrayerEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
-                () -> {
-                    HomeDashboard.setWidgetPrayerEnabled(this, !HomeDashboard.isWidgetPrayerEnabled(this));
-                    refreshAll();
-                });
-        row("⚽  " + I18n.t(this, "dash_football"),
-                () -> HomeDashboard.isWidgetFootballEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
-                () -> {
-                    HomeDashboard.setWidgetFootballEnabled(this, !HomeDashboard.isWidgetFootballEnabled(this));
-                    refreshAll();
-                });
-        row("🎬  " + I18n.t(this, "dash_latest_releases"),
-                () -> HomeDashboard.isWidgetReleasesEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
-                () -> {
-                    HomeDashboard.setWidgetReleasesEnabled(this, !HomeDashboard.isWidgetReleasesEnabled(this));
-                    refreshAll();
-                });
+        section(tr("HOME SCREEN WIDGETS", "ANA EKRAN WIDGET'LARI"));
         row("⛅  " + I18n.t(this, "weather"),
                 () -> HomeDashboard.isWidgetWeatherEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
                 () -> {
@@ -2473,12 +2488,17 @@ public class SettingsActivity extends Activity {
                     refreshAll();
                 });
 
-        row("🎵  " + tr("Media player", "Medya oynatıcı"),
+        row("🎵  " + tr("Auto music widget", "Otomatik müzik widget'ı"),
                 () -> HomeDashboard.isWidgetMediaEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
                 () -> {
                     HomeDashboard.setWidgetMediaEnabled(this, !HomeDashboard.isWidgetMediaEnabled(this));
                     refreshAll();
                 });
+        row("♪  " + tr("Music apps that show it…", "Widget'ı gösteren müzik uygulamaları…"),
+                () -> HomeDashboard.musicApps(this).size() + " " + tr("apps", "uygulama"),
+                () -> openSubMenu("music_apps"));
+        infoNote(tr("The widget appears on the home screen while one of these apps is playing, and disappears when playback stops.",
+                "Bu uygulamalardan biri çalarken widget ana ekranda görünür, oynatma durunca kaybolur."));
 
         section(tr("MY APP WIDGETS", "UYGULAMA WIDGET'LARIM"));
         for (final String[] cw : HomeDashboard.customWidgets(this)) {
@@ -2493,16 +2513,6 @@ public class SettingsActivity extends Activity {
                 () -> "",
                 () -> openSubMenu("add_widget"));
 
-        section(tr("WIDGET SETTINGS", "WIDGET AYARLARI"));
-        row("🌍  " + I18n.t(this, "releases_country_setting") + "…",
-                () -> HomeDashboard.getReleasesCountriesSummary(this),
-                () -> openSubMenu("releases_countries"));
-        row(tr("Prayer calculation method", "Namaz vakti hesaplama yöntemi"),
-                () -> HomeDashboard.getPrayerMethodName(this),
-                this::promptPrayerMethodDialog);
-        row(tr("Add favorite football team…", "Favori futbol takımı ekle…"),
-                () -> "＋",
-                this::promptAddFavoriteTeamDialog);
         infoNote(tr("Displayed when no app is focused, when focus is on Settings / non-app elements, or when the focused app has no Continue Watching items.",
                 "Hiçbir uygulama seçili olmadığında, odak Ayarlar veya uygulama dışı öğelerde olduğunda ya da seçili uygulamanın İzlemeye Devam Et içeriği olmadığında görüntülenir."));
     }
@@ -2762,7 +2772,7 @@ public class SettingsActivity extends Activity {
                         break;
                     }
                 }
-                choiceRow("r/" + sub,
+                choiceRow(CustomMedia.sourceLabel(sub),
                         on ? tr("Selected", "Seçili") : tr("Tap to include", "Dahil etmek için dokunun"),
                         on,
                         () -> {

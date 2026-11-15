@@ -421,6 +421,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         CrashReport.showIfAny(this);
+        HomeDashboard.MediaAuto.start(this);
         if (!I18n.getLang(this).equals(activeLang) || !Scenes.getLook(this).equals(activeLook)) {
             recreate();
             return;
@@ -541,6 +542,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        HomeDashboard.MediaAuto.stop();
         resumed = false;
         if (ambientShowcase && (android.os.SystemClock.uptimeMillis() - ambientEnterTime > 1000L)) {
             exitAmbientShowcase();
@@ -2538,7 +2540,7 @@ public class MainActivity extends Activity {
     }
 
     void refreshSceneDashboard() {
-        if (sceneHome != null) sceneHome.refreshDashboardNow();
+        if (sceneHome != null) sceneHome.refreshDashboard();
     }
 
     void refreshClassicDashboard() {

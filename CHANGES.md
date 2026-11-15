@@ -7,8 +7,10 @@
 
 ## Added in TV Home
 
-- Media player widget (any media app) with play/pause, previous/next and last-played fallback.
-- Custom app widgets; hold OK on a widget to remove it; Prayer/Football/Most Watched off by default.
+- Auto music widget: appears while a chosen music app plays, with play/pause and previous/next; choose apps in Settings.
+- Removed the Prayer times, Football and Most watched widgets.
+- Bing Daily Wallpaper as an online wallpaper source.
+- Custom app widgets; hold OK on a widget to remove it.
 - Customize home screen hub; Down on the dock opens all apps; extra home-screen focus stop between widgets and the top-right buttons.
 - Update check and install re-enabled, pointed at https://github.com/pandxsah/tvHOME/releases (automatic checks off by default).
 - On-screen crash report shown at the next launch after a crash.

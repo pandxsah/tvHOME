@@ -30,9 +30,9 @@ That means TV Home crashed on start and Android handed the Home button to the ne
 2. Without the box, or if it keeps crashing, collect the log: `adb logcat -b crash -d`.
 3. Restore your old launcher in the meantime: [Restore the original launcher](install.md#restore-the-original-launcher).
 
-## The media widget says "Nothing playing"
+## The music widget never appears
 
-It needs **notification access** to see media sessions.
+It needs **notification access** to see media sessions, and the playing app must be ticked under Settings → Home screen widgets → Music apps.
 
 - The Persistent and Secure ADB setup modes enable it.
 - Manual: Android TV settings → Apps → Special access → Notification access → turn on TV Home.

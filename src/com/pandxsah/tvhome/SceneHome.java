@@ -513,25 +513,12 @@ final class SceneHome {
         buildHomeAnchor();
     }
 
-    /** The "home screen" itself as a focus stop between the widgets and the top-right buttons. */
+    /** The "home screen" itself as an invisible focus stop between the widgets and the top-right buttons. */
     private void buildHomeAnchor() {
         homeAnchor = new TextView(host);
-        homeAnchor.setText(I18n.s(host, "OK  \u00b7  Customize home screen", "OK  \u00b7  Ana ekranı özelleştir"));
-        homeAnchor.setTextColor(Color.WHITE);
-        homeAnchor.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        homeAnchor.setGravity(Gravity.CENTER);
-        homeAnchor.setPadding(dp(18), dp(8), dp(18), dp(8));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(20));
-        bg.setColor(0x66000000);
-        bg.setStroke(dp(1), 0x55FFFFFF);
-        homeAnchor.setBackground(bg);
         homeAnchor.setAlpha(0f);
         homeAnchor.setFocusable(true);
-        homeAnchor.setClickable(true);
-        homeAnchor.setOnClickListener(v -> openCustomizeHome());
         homeAnchor.setOnFocusChangeListener((v, has) -> {
-            v.animate().alpha(has ? 1f : 0f).setDuration(160).start();
             if (has) {
                 hideShelf();
                 showDashboard();
@@ -539,10 +526,7 @@ final class SceneHome {
                 overlay.post(this::syncDashboardIfFocusChanged);
             }
         });
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        lp.topMargin = (int) (host.screenH * 0.47f);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(2), dp(2), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         overlay.addView(homeAnchor, lp);
     }
 
@@ -2653,12 +2637,8 @@ final class SceneHome {
             return true;
         }
 
-        // Home screen stop: OK customizes, Up goes to the top-right buttons, Down goes back to the widgets/dock.
+        // Home screen stop (invisible): Up goes to the top-right buttons, Down goes back to the widgets/dock.
         if (homeAnchor != null && f == homeAnchor) {
-            if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
-                if (!down) openCustomizeHome();
-                return true;
-            }
             if (k == KeyEvent.KEYCODE_DPAD_UP) {
                 if (down) moonBtn.requestFocus();
                 return true;

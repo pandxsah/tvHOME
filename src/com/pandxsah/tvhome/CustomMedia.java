@@ -66,10 +66,16 @@ public final class CustomMedia {
     public static final int CUSTOM_MODE_FOLDER_SHUFFLE = 1;
     public static final int CUSTOM_MODE_REDDIT = 2;
 
+    public static final String BING_SOURCE = "@bing";
     public static final String[] DEFAULT_REDDIT_SUBS = {
-        "wallpapers", "EarthPorn", "CityPorn", "SkyPorn",
+        BING_SOURCE, "wallpapers", "EarthPorn", "CityPorn", "SkyPorn",
         "amoledbackgrounds", "MinimalWallpaper", "SpacePorn", "ArchitecturePorn"
     };
+
+    public static String sourceLabel(String sub) {
+        if (BING_SOURCE.equals(sub)) return "Bing Daily Wallpaper";
+        return "r/" + sub;
+    }
     public static final int[] REDDIT_INTERVAL_MINS = { 1, 5, 15, 30, 60, 180 };
 
     private static final Map<String, Bitmap> redditBmpMap = new HashMap<>();
@@ -1400,7 +1406,7 @@ public final class CustomMedia {
         int i = 0;
         for (String s : subs) {
             if (i > 0) sb.append(", ");
-            sb.append("r/").append(s);
+            sb.append(sourceLabel(s));
             i++;
             if (i >= 3 && subs.size() > 3) {
                 sb.append(" +").append(subs.size() - 3);
@@ -1592,10 +1598,14 @@ public final class CustomMedia {
         List<String> urls = new ArrayList<>();
         java.util.Set<String> subs = getRedditSubreddits(c, scope);
         StringBuilder joined = new StringBuilder();
+        boolean wantBing = false;
         for (String s : subs) {
+            if (BING_SOURCE.equals(s)) { wantBing = true; continue; }
             if (joined.length() > 0) joined.append("+");
             joined.append(s.trim());
         }
+        if (wantBing) urls.addAll(fetchBingImageUrls());
+        if (joined.length() == 0 && wantBing && !urls.isEmpty()) return urls;
         if (joined.length() == 0) joined.append("wallpapers+EarthPorn");
         String[] endpoints = {
             "https://www.reddit.com/r/" + joined + "/hot.json?raw_json=1&limit=75",
@@ -1667,6 +1677,35 @@ public final class CustomMedia {
             urls.addAll(getFallbackRedditWallpaperUrls());
         }
         return urls;
+    }
+
+    /** Bing's daily wallpaper archive: the last 8 images, 1080p. No key needed. */
+    private static List<String> fetchBingImageUrls() {
+        List<String> out = new ArrayList<>();
+        java.net.HttpURLConnection conn = null;
+        try {
+            conn = (java.net.HttpURLConnection) new java.net.URL(
+                    "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-IN").openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36");
+            byte[] bytes;
+            try (InputStream in = conn.getInputStream()) {
+                bytes = Suggestions.readAll(in);
+            }
+            org.json.JSONArray imgs = new org.json.JSONObject(
+                    new String(bytes, java.nio.charset.StandardCharsets.UTF_8)).optJSONArray("images");
+            if (imgs != null) {
+                for (int i = 0; i < imgs.length(); i++) {
+                    String base = imgs.getJSONObject(i).optString("urlbase", "");
+                    if (!base.isEmpty()) out.add("https://www.bing.com" + base + "_1920x1080.jpg");
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return out;
     }
 
     private static List<String> getFallbackRedditWallpaperUrls() {
