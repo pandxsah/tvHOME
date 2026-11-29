@@ -5888,6 +5888,24 @@ public class MainActivity extends Activity {
                         showProfilePicker(false);
                     }).show();
         });
+        l.add(I18n.s(this, "Change Avatar", "Avatarı Değiştir"));
+        act.add(() -> {
+            String[] items = new String[Profiles.AVATARS.length];
+            int cur = -1;
+            for (int i = 0; i < items.length; i++) {
+                items[i] = Profiles.AVATARS[i][1];
+                if (("av:" + Profiles.AVATARS[i][0]).equals(prof.emoji)) cur = i;
+            }
+            new AlertDialog.Builder(this, R.style.TvHomeDialog)
+                    .setTitle(I18n.s(this, "Avatar", "Avatar"))
+                    .setSingleChoiceItems(items, cur, (d, w) -> {
+                        prof.emoji = "av:" + Profiles.AVATARS[w][0];
+                        Profiles.update(this, prof);
+                        refreshAvatar();
+                        d.dismiss();
+                        showProfilePicker(false);
+                    }).show();
+        });
         l.add(I18n.s(this, "Change Colour", "Rengi Değiştir"));
         act.add(() -> new AlertDialog.Builder(this, R.style.TvHomeDialog)
                 .setTitle(I18n.s(this, "Colour", "Renk"))

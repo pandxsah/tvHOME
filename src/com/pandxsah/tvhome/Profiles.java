@@ -256,11 +256,60 @@ final class Profiles {
         return sb.length() == 0 ? "?" : sb.toString().toUpperCase();
     }
 
+    /** 2.3: Couch TV's avatar pictures (MIT), drawn from its SVGs into assets/avatars. Stored in emoji as "av:<id>". */
+    static final String[][] AVATARS = {
+            {"face-smile", "Face smile"},
+            {"face-grin", "Face grin"},
+            {"face-wink", "Face wink"},
+            {"face-cool", "Face cool"},
+            {"face-sleepy", "Face sleepy"},
+            {"face-surprised", "Face surprised"},
+            {"face-love", "Face love"},
+            {"face-cheeky", "Face cheeky"},
+            {"pattern-sunset", "Pattern sunset"},
+            {"pattern-waves", "Pattern waves"},
+            {"pattern-bauhaus", "Pattern bauhaus"},
+            {"pattern-stripes", "Pattern stripes"},
+            {"pattern-peak", "Pattern peak"},
+            {"pattern-rings", "Pattern rings"},
+            {"pattern-split", "Pattern split"},
+            {"pattern-petals", "Pattern petals"},
+            {"character-short-hair", "Short hair"},
+            {"character-bun", "Bun"},
+            {"character-curly", "Curly"},
+            {"character-long-hair", "Long hair"},
+            {"character-cap", "Cap"},
+            {"character-beard", "Beard"},
+            {"character-pigtails", "Pigtails"},
+            {"character-grandparent", "Grandparent"},
+            {"character-cat", "Cat"},
+            {"character-dog", "Dog"},
+            {"character-koala", "Koala"},
+            {"character-fox", "Fox"}
+    };
+
     /** Profile bubble: pastel disc with the profile's emoji (initials as a fallback). */
     static Bitmap avatar(Context c, Profile p, int size) {
         Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        if (p.emoji.startsWith("av:")) {
+            try {
+                java.io.InputStream in = c.getAssets().open("avatars/" + p.emoji.substring(3) + ".png");
+                Bitmap a;
+                try { a = android.graphics.BitmapFactory.decodeStream(in); } finally { in.close(); }
+                if (a != null) {
+                    android.graphics.BitmapShader sh = new android.graphics.BitmapShader(
+                            Bitmap.createScaledBitmap(a, size, size, true),
+                            android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+                    paint.setShader(sh);
+                    cv.drawCircle(size / 2f, size / 2f, size / 2f, paint);
+                    return b;
+                }
+            } catch (Exception ignored) {
+                // missing picture: fall back to the disc below
+            }
+        }
         int[] g = COLORS[Math.max(0, Math.min(COLORS.length - 1, p.color))];
         paint.setColor(g[0]);
         float r = size / 2f;

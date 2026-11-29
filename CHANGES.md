@@ -161,6 +161,16 @@ Everything in 1.6.0-beta16, plus these from Couch TV (https://github.com/Seagey/
 - The loop videos are Couch TV's own (drawn from code, MIT); about 4.8 MB in the APK.
 - Not taken: Couch TV's 4K scene copies (TV Home draws scenes at 1080p, so they would only add 20 MB), its AI demo photos and its Australian channel logos.
 
-## 2.3: back to TV Home
+## 2.3: Couch TV style settings, avatars and dock polish
+
+TV Home's own app (1.7 and everything since), released as 2.3 so it installs over the dropped 2.0.0. New in 2.3:
+
+- **Settings rebuilt on Couch TV's model.** The sidebar is now: Look and scenes, Dock and icons, Widgets, Weather, Apps, People, Remote and smart home, Screensaver and startup, Control Panel, Button mapper, Language, System, About. The old "Quick buttons" page (the "V1.5 features" pile) is gone: each row moved to the section its name belongs in. Updates and Advanced are one page, System, and backup appears once.
+- **A short line under each main option** saying what it does (Couch TV's Home settings style).
+- **Profile avatars** from Couch TV's set (MIT): eight faces, eight patterns and twelve characters, under the profile menu, Change Avatar. Emoji still work.
+- **Dock focus as on Couch TV** (Standard dock): the chosen app grows 1.16x, lifts a little and casts a deep soft shadow, with a slightly thinner ring.
+- Not done: 4K wallpapers. TV Home draws at the TV's interface size, 1920x1080 on this TV, so 4K pictures would be scaled straight back down while adding about 20 MB.
+
+## 2.3 base: back to TV Home
 
 TV Home 1.7.0 (TV Home's own app, with the Couch TV looks, docks, icons, find and play, assistant, kids mode and smart home added in 1.6.0-beta16 and 1.7.0), released as 2.3 so it installs over the experimental 2.0.0 (the Couch TV based build, now dropped). Same app id and key, so it updates in place.

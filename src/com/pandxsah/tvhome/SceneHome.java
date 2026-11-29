@@ -1712,7 +1712,7 @@ final class SceneHome {
         GradientDrawable focusRing = new GradientDrawable();
         focusRing.setCornerRadius(rad);
         focusRing.setColor(Color.TRANSPARENT);
-        focusRing.setStroke(dp(2.2f), Color.WHITE);
+        focusRing.setStroke(dp(2f), Color.WHITE);
 
         tile.setOnFocusChangeListener((v, has) -> {
             WatchPopup popup = isGear || isMore ? null : watchPopupFor(a.pkg);
@@ -1747,13 +1747,16 @@ final class SceneHome {
                 } else {
                     updateDockTooltip(v, a.label);
                 }
-                v.animate().scaleX(1.13f).scaleY(1.13f)
-                        .translationY(0f)
+                // 2.3, Couch TV's dock focus: 1.16x, lifted 0.625rem, a deep soft shadow under app icons
+                v.animate().scaleX(1.16f).scaleY(1.16f)
+                        .translationY(-dp(5))
                         .setDuration(190).setInterpolator(MainActivity.LIFT).start();
+                if (!isGear && !isMore) v.setElevation(dp(10));
             } else {
                 v.animate().scaleX(1f).scaleY(1f)
                         .translationY(0f)
                         .setDuration(150).setInterpolator(MainActivity.EASE).start();
+                v.setElevation(0f);
                 overlay.post(() -> {
                     if (!isAnyDockTileFocused()) updateDockTooltip(null, "");
                 });

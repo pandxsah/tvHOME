@@ -69,19 +69,26 @@ public class SettingsActivity extends Activity {
             INPUTS = "Inputs",
             WATCHING = "Continue Watching",
             HOME = "Home",
-            PERMS = "Permissions";
+            PERMS = "Permissions",
+            // 2.3: Couch TV style sections, each holding only what its name says
+            DOCK_ICONS = "Dock and icons",
+            WIDGETS = "Widgets",
+            SMART = "Remote and smart home",
+            SCREENSAVER = "Screensaver and startup";
 
     private static final String[][] SIDEBAR_SECTIONS = {
         {LOOK_SCENES, "scene"},
+        {DOCK_ICONS, "controls"},
+        {WIDGETS, "shelf"},
         {WEATHER, "cloud"},
         {APPS, "apps"},
         {PROFILES, "person"},
+        {SMART, "house"},
+        {SCREENSAVER, "present"},
         {CONTROL_PANEL, "sliders"},
         {BUTTON_MAPPER, "remote"},
-        {QUICK, "bolt"},
         {LANGUAGE, "globe"},
         {ADVANCED, "shield"},
-        {UPDATES, "update"},
         {ABOUT, "info"}
     };
 
@@ -153,7 +160,11 @@ public class SettingsActivity extends Activity {
         } else if (LOCATION.equals(pg) || WEATHER.equals(pg) || "weather".equalsIgnoreCase(pg)) {
             return WEATHER;
         } else if (SHELF.equals(pg) || PRESENT.equals(pg) || WATCHING.equals(pg) || HOME.equals(pg) || PERMS.equals(pg) || "quick".equalsIgnoreCase(pg)) {
-            return QUICK;
+            return ADVANCED;
+        } else if ("dock".equalsIgnoreCase(pg)) {
+            return DOCK_ICONS;
+        } else if ("widgets".equalsIgnoreCase(pg)) {
+            return WIDGETS;
         } else if ("look".equalsIgnoreCase(pg) || "scenes".equalsIgnoreCase(pg)) {
             return LOOK_SCENES;
         } else if ("bm".equalsIgnoreCase(pg) || "button_mapper".equalsIgnoreCase(pg)) {
@@ -161,7 +172,7 @@ public class SettingsActivity extends Activity {
         } else if ("advanced".equalsIgnoreCase(pg)) {
             return ADVANCED;
         } else if ("updates".equalsIgnoreCase(pg)) {
-            return UPDATES;
+            return ADVANCED;
         } else if ("about".equalsIgnoreCase(pg)) {
             return ABOUT;
         } else if ("apps".equalsIgnoreCase(pg)) {
@@ -241,7 +252,11 @@ public class SettingsActivity extends Activity {
 
     private String sectionTitle(String sec) {
         switch (sec) {
-            case LOOK_SCENES: return tr("Appearance and scenes", "Görünüm ve sahneler");
+            case LOOK_SCENES: return tr("Look and scenes", "Görünüm ve sahneler");
+            case DOCK_ICONS: return tr("Dock and icons", "Dock ve simgeler");
+            case WIDGETS: return tr("Widgets", "Widget'lar");
+            case SMART: return tr("Remote and smart home", "Kumanda ve akıllı ev");
+            case SCREENSAVER: return tr("Screensaver and startup", "Ekran koruyucu ve açılış");
             case LOCATION:
             case WEATHER: return tr("Weather and location", "Hava durumu ve konum");
             case APPS: return tr("Apps", "Uygulamalar");
@@ -250,7 +265,7 @@ public class SettingsActivity extends Activity {
             case BUTTON_MAPPER: return tr("Button mapper", "Düğme eşleyici");
             case QUICK: return tr("Quick settings", "Hızlı ayarlar");
             case LANGUAGE: return tr("Language", "Dil");
-            case ADVANCED: return tr("Advanced", "Gelişmiş");
+            case ADVANCED: return tr("System", "Sistem");
             case UPDATES: return tr("Updates", "Güncellemeler");
             case ABOUT: return tr("About", "Hakkında");
             default: return sec;
@@ -846,13 +861,23 @@ public class SettingsActivity extends Activity {
                         pageButtonMapper();
                         break;
                     case QUICK:
-                        pageQuickAndHome();
+                    case UPDATES:
+                        pageAdvanced();
+                        break;
+                    case DOCK_ICONS:
+                        pageDockIcons();
+                        break;
+                    case WIDGETS:
+                        pageWidgets();
+                        break;
+                    case SMART:
+                        pageSmart();
+                        break;
+                    case SCREENSAVER:
+                        pageScreensaver();
                         break;
                     case ADVANCED:
                         pageAdvanced();
-                        break;
-                    case UPDATES:
-                        pageUpdates();
                         break;
                     case ABOUT:
                     default:
@@ -1048,35 +1073,7 @@ public class SettingsActivity extends Activity {
                     selectSection(LOOK_SCENES, true, 1);
                 });
 
-        section(tr("HOME SCREEN WIDGETS", "ANA EKRAN WIDGET'LARI"));
-        row(tr("Home screen widget settings", "Ana ekran widget ayarları"),
-                () -> (HomeDashboard.isEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı")) + "  ›",
-                () -> openSubMenu("home_dashboard"));
-
         if (scenesLook) {
-            section(tr("DOCK", "DOCK"));
-            row(tr("Dock style", "Dock stili"),
-                    () -> Scenes.dockStyleLabel(this) + "  ›",
-                    () -> openSubMenu("dock_style"));
-            row(tr("Icon style", "Simge stili"),
-                    () -> IconStyle.label(this, IconStyle.get(this)) + "  ›",
-                    () -> openSubMenu("icon_style"));
-            row(tr("Glass app icons", "Cam uygulama simgeleri"),
-                    () -> IconStyle.glassApps(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
-                    () -> {
-                        IconStyle.setGlassApps(this, !IconStyle.glassApps(this));
-                        refreshAll();
-                    });
-            row(tr("Dock size", "Dock boyutu"),
-                    () -> Scenes.dockScaleLabel(this),
-                    () -> openSubMenu("dock_size"));
-            row(tr("Show app names", "Uygulama adlarını göster"),
-                    () -> Scenes.isDockNamesShown(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
-                    () -> {
-                        Scenes.setDockNamesShown(this, !Scenes.isDockNamesShown(this));
-                        refreshAll();
-                    });
-
             section(tr("NIGHT SCENES CLOCK", "GECE SAHNELERİ SAATİ"));
             row(tr("Clock", "Saat"),
                     () -> Scenes.isClock24h(this) ? tr("24 hour", "24 saat") : tr("12 hour", "12 saat"),
@@ -1697,9 +1694,55 @@ public class SettingsActivity extends Activity {
                 "Her kumanda düğmesi için Tek Basış (1x), Çift Basış (2x) ve Üçlü Basış (3x) eylemleri atayın — örneğin Denetim Paneli katmanını, Son Uygulamalar Değiştiricisi katmanını veya yüklü herhangi bir uygulamayı açın."));
     }
 
-    void pageQuickAndHome() {
-        section("V1.5 FEATURES");
-        row("Phone web remote", () -> PhoneRemote.enabled(this) ? "On · HTTPS" : "Off", () -> PhoneRemote.settings(this));
+    /** A muted line of explanation inside a page. */
+    private void statusNote(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(0x9EFFFFFF);
+        Ui.textSize(t, 12.5f);
+        t.setPadding(u(4), 0, u(4), u(8));
+        list.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /** 2.3: everything about the dock and icons in one place. */
+    void pageDockIcons() {
+        section(tr("DOCK", "DOCK"));
+        if (!Scenes.isScenesLook(this)) statusNote(tr("The dock styles apply to the Night scenes, OLED Cinema and Loop looks.", "Dock stilleri Gece sahneleri, OLED Sinema ve Döngü görünümlerinde geçerlidir."));
+        row(tr("Dock style", "Dock stili"),
+                () -> Scenes.dockStyleLabel(this) + "  ›",
+                () -> openSubMenu("dock_style"));
+        row(tr("Icon style", "Simge stili"),
+                () -> IconStyle.label(this, IconStyle.get(this)) + "  ›",
+                () -> openSubMenu("icon_style"));
+        row(tr("Glass app icons", "Cam uygulama simgeleri"),
+                () -> IconStyle.glassApps(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
+                () -> {
+                    IconStyle.setGlassApps(this, !IconStyle.glassApps(this));
+                    refreshAll();
+                });
+        row(tr("Dock size", "Dock boyutu"),
+                () -> Scenes.dockScaleLabel(this),
+                () -> openSubMenu("dock_size"));
+        row(tr("Show app names", "Uygulama adlarını göster"),
+                () -> Scenes.isDockNamesShown(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
+                () -> {
+                    Scenes.setDockNamesShown(this, !Scenes.isDockNamesShown(this));
+                    refreshAll();
+                });
+        section(tr("APP ICON PACKS", "UYGULAMA SİMGE PAKETLERİ"));
+        row(tr("Icon pack for apps", "Uygulamalar için simge paketi"), () -> IconPacks.selectedLabel(this), () -> IconPacks.settings(this, () -> {
+            rebuildMainRows();
+            showStatusMsg("Icon pack set. Reopen Home to see it.");
+        }));
+    }
+
+    /** 2.3: every home screen widget and card. */
+    void pageWidgets() {
+        section(tr("HOME SCREEN", "ANA EKRAN"));
+        row(tr("Home screen widget settings", "Ana ekran widget ayarları"),
+                () -> (HomeDashboard.isEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı")) + "  ›",
+                () -> openSubMenu("home_dashboard"));
+        section(tr("WIDGETS AND CARDS", "WIDGET'LAR VE KARTLAR"));
         row("Sports widget", () -> SportsWidget.enabled(this) ? "On" : "Off", () -> SportsWidget.settings(this));
         row("Trending picks widget", () -> TrendingWidget.enabled(this) ? "On" : "Off", () -> TrendingWidget.settings(this));
         row("Home cards (photos, bedtime, rain, scenes)", () -> "Choose", () -> ExtraWidgets.settings(this));
@@ -1716,24 +1759,26 @@ public class SettingsActivity extends Activity {
             if (MainActivity.activeInstance != null) MainActivity.activeInstance.refreshClassicDashboard();
             showStatusMsg("Canvas layout reset.");
         });
-        row("Startup animation", () -> StartupSplash.enabled(this) ? "On" : "Off", () -> {
-            StartupSplash.setEnabled(this, !StartupSplash.enabled(this));
-            refreshAll();
-        });
-        row("Preview startup animation", () -> "Play", () -> StartupSplash.preview(this));
-        row("Bedside clock", () -> "Open", () -> startActivity(new android.content.Intent(this, BedsideActivity.class)));
         row("Plex / Immich card", () -> MediaServerWidget.enabled(this) ? "On" : "Off", () -> MediaServerWidget.settings(this));
-        row("Home Assistant", () -> HomeAssistant.configured(this) ? "Connected" : "Not set", () -> HomeAssistant.settings(this));
-        row("Icon pack", () -> IconPacks.selectedLabel(this), () -> IconPacks.settings(this, () -> {
-            rebuildMainRows();
-            showStatusMsg("Icon pack set. Reopen Home to see it.");
-        }));
         row("Assistant tile on Home", () -> MainActivity.assistantTileOn(this) ? "On" : "Off", () -> {
             android.content.SharedPreferences hp = Profiles.scoped(this, "home_dashboard_prefs");
             hp.edit().putBoolean("assistant_tile", !MainActivity.assistantTileOn(this)).apply();
             rebuildMainRows();
             showStatusMsg("Assistant tile " + (MainActivity.assistantTileOn(this) ? "on" : "off") + ". Reopen Home to see it.");
         });
+    }
+
+    /** 2.3: the phone remote and the smart home. */
+    void pageSmart() {
+        section(tr("PHONE REMOTE", "TELEFON KUMANDASI"));
+        row("Phone web remote", () -> PhoneRemote.enabled(this) ? "On · HTTPS" : "Off", () -> PhoneRemote.settings(this));
+        section(tr("SMART HOME", "AKILLI EV"));
+        row("Home Assistant", () -> HomeAssistant.configured(this) ? "Connected" : "Not set", () -> HomeAssistant.settings(this));
+    }
+
+    /** 2.3: what the TV shows when idle and when TV Home starts. */
+    void pageScreensaver() {
+        section(tr("SCREENSAVER", "EKRAN KORUYUCU"));
         row("Cinematic screensaver preview", () -> "Your uploaded photos and videos",
                 () -> startActivity(new Intent(this, CinematicActivity.class)));
         row("Cinematic launcher idle mode", () -> getSharedPreferences("screensaver", MODE_PRIVATE)
@@ -1746,6 +1791,16 @@ public class SettingsActivity extends Activity {
             try { startActivity(new Intent("android.settings.DREAM_SETTINGS")); }
             catch (Exception e) { showStatusMsg("This TV hides the screensaver picker. Use launcher idle mode."); }
         });
+        section(tr("STARTUP", "AÇILIŞ"));
+        row("Startup animation", () -> StartupSplash.enabled(this) ? "On" : "Off", () -> {
+            StartupSplash.setEnabled(this, !StartupSplash.enabled(this));
+            refreshAll();
+        });
+        row("Preview startup animation", () -> "Play", () -> StartupSplash.preview(this));
+        row("Bedside clock", () -> "Open", () -> startActivity(new android.content.Intent(this, BedsideActivity.class)));
+    }
+
+    void pageAdvanced() {
         section(tr("HOME & PERMISSIONS", "ANA EKRAN VE İZİNLER"));
         row(tr("Default home screen", "Varsayılan ana ekran"),
                 () -> Perms.isDefaultHome(this) ? tr("Active", "Etkin") : tr("Set as default…", "Varsayılan yap…"),
@@ -1780,16 +1835,6 @@ public class SettingsActivity extends Activity {
                 () -> "›",
                 () -> Suggestions.start(this, new Intent(Settings.ACTION_SETTINGS)));
 
-        section(tr("BACKUP & RESTORE", "YEDEKLEME VE GERİ YÜKLEME"));
-        row(tr("Backup settings to Download", "Ayarları Download klasörüne yedekle"),
-                () -> "Download/" + CustomMedia.SETTINGS_BACKUP_FILENAME,
-                () -> CustomMedia.backupSettingsToDownload(this, this::refreshAll));
-        row(tr("Restore settings from folder…", "Klasörden ayarları geri yükle…"),
-                () -> tr("Choose folder ›", "Klasör seç ›"),
-                () -> CustomMedia.showRestoreSettingsPicker(this, this::refreshAll));
-    }
-
-    void pageAdvanced() {
         section(tr("ADB & SECURITY MODE", "ADB VE GÜVENLİK MODU"));
         twoLineRow(tr("ADB operating mode", "ADB çalışma modu"),
                 () -> LocalAdb.getAdbModeLabel(this),
@@ -5507,6 +5552,51 @@ public class SettingsActivity extends Activity {
         String get();
     }
 
+    /** 2.3: one plain line under each main option, Couch TV style (looked up by the option's English name). */
+    private static final Map<String, String> DESC = new HashMap<>();
+    static {
+        String[][] d = {
+            {"Dock style", "Standard, Mac-style wave, or wide app banners"},
+            {"Icon style", "How Settings and More apps are drawn on the dock"},
+            {"Glass app icons", "Pale glass icons; the chosen one gets its colours back"},
+            {"Dock size", "Make the dock bigger or smaller"},
+            {"Show app names", "The app's name above the dock as you move"},
+            {"Icon pack for apps", "Use an Android icon pack from the Play Store"},
+            {"Home screen widget settings", "Weather, prayer times, football and more on the home"},
+            {"Sports widget", "Cricket and football scores on your own free keys"},
+            {"Trending picks widget", "What is popular to watch right now"},
+            {"Home cards (photos, bedtime, rain, scenes)", "Small cards with your photos and reminders"},
+            {"Canvas Home (design on phone)", "Lay out the home freely from the phone remote"},
+            {"Reset canvas layout", "Put the canvas home back to its starting layout"},
+            {"Plex / Immich card", "Your own media server on the home"},
+            {"Assistant tile on Home", "A tile that opens the assistant"},
+            {"Phone web remote", "Control the TV from a phone on the same Wi-Fi"},
+            {"Home Assistant", "Lights, scenes, air conditioning and the doorbell"},
+            {"Cinematic screensaver preview", "Play the slideshow of your photos and videos now"},
+            {"Cinematic launcher idle mode", "Start the slideshow when the home is left idle"},
+            {"Choose system screensaver", "Pick TV Home Cinematic as Android's screensaver"},
+            {"Startup animation", "The short animation when TV Home opens"},
+            {"Preview startup animation", "Play the startup animation now"},
+            {"Bedside clock", "A dim full-screen clock for the night"},
+            {"Default home screen", "Make TV Home what the Home button opens"},
+            {"Continue Watching & DND permission", "Lets TV Home see what is playing for Keep watching"},
+            {"Navigation click sounds", "A soft click as you move around"},
+            {"Presentation mode", "Show slides and media sent from a phone or computer"},
+            {"Presentation address & QR code", "Where to send presentations from"},
+            {"Run first-time setup again…", "Go through the welcome steps again"},
+            {"Open Android TV Settings…", "The TV's own settings"},
+            {"Clock", "12 or 24 hour"},
+            {"Clock font", "The style of the big glass clock"},
+            {"Each scene stays", "How long before the next scene"},
+            {"Backup settings to Download", "Save all TV Home settings to a file"},
+            {"Restore settings from folder…", "Bring settings back from a saved file"},
+            {"Reset settings to defaults", "Start again with TV Home's own settings"},
+            {"Check for updates", "Look for a new TV Home on GitHub now"},
+            {"Automatic updates", "Look for new versions by itself"},
+        };
+        for (String[] x : d) DESC.put(x[0], x[1]);
+    }
+
     /** Standard value/cycle row (.srow in couch-tv): bold label on left, muted value on right. */
     View row(String label, Value value, Runnable action) {
         LinearLayout r = new LinearLayout(this);
@@ -5528,7 +5618,22 @@ public class SettingsActivity extends Activity {
         Ui.textSize(l, 14.5f);
         l.setSingleLine(true);
         l.setEllipsize(TextUtils.TruncateAt.END);
-        r.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final String desc = DESC.get(label);
+        final TextView sub = desc == null ? null : new TextView(this);
+        if (sub != null) {
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            texts.addView(l);
+            sub.setText(desc);
+            sub.setTextColor(0x8CFFFFFF);
+            Ui.textSize(sub, 11.5f);
+            sub.setSingleLine(true);
+            sub.setEllipsize(TextUtils.TruncateAt.END);
+            texts.addView(sub);
+            r.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        } else {
+            r.addView(l, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
 
         TextView v = new TextView(this);
         v.setTextColor(0x9EFFFFFF);
@@ -5559,6 +5664,7 @@ public class SettingsActivity extends Activity {
             bg.setColor(has ? Color.WHITE : 0x14FFFFFF);
             l.setTextColor(has ? 0xFF111114 : 0xEBF4F4F6);
             v.setTextColor(has ? 0x99000000 : 0x9EFFFFFF);
+            if (sub != null) sub.setTextColor(has ? 0x99000000 : 0x8CFFFFFF);
             view.animate().scaleX(has ? 1.02f : 1f).scaleY(has ? 1.02f : 1f)
                     .setDuration(160).start();
         });
@@ -5568,7 +5674,7 @@ public class SettingsActivity extends Activity {
         });
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, u(39));
+                ViewGroup.LayoutParams.MATCH_PARENT, sub != null ? u(52) : u(39));
         lp.bottomMargin = u(5);
         list.addView(r, lp);
         return r;
