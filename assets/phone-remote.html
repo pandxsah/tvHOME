@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0e0e11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>TV Home Remote</title>
+<style>
+:root{--bg:#0e0e11;--card:#1b1b20;--card2:#26262d;--line:rgba(255,255,255,.1);--text:#f5f5f7;--sub:#9a9aa3;--hi:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none}
+html,body{margin:0;min-height:100%}
+body{font:16px/1.4 -apple-system,system-ui,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--bg);padding:max(14px,env(safe-area-inset-top)) 16px max(96px,env(safe-area-inset-bottom));max-width:440px;margin:0 auto}
+header{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 12px}
+h1{font-size:20px;letter-spacing:-.01em;margin:0;font-weight:600}
+h1 small{font-size:11px;color:var(--sub);font-weight:500;margin-left:6px}
+.pill{font-size:12px;font-weight:600;padding:5px 11px;border-radius:99px;background:var(--card);color:var(--sub)}
+.pill.on{color:#0e0e11;background:#fff}
+.card{background:var(--card);border-radius:26px;padding:14px;margin-bottom:12px}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sub);margin:2px 0 12px 4px;font-weight:600}
+button{font:inherit;color:var(--text);border:none;background:var(--card2);border-radius:99px;min-height:54px;padding:0 14px;touch-action:manipulation;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;transition:transform .08s,background .12s,color .12s}
+button:active,button.down{background:#fff;color:#0e0e11;transform:scale(.96)}
+button.solid{background:#fff;color:#0e0e11}button.solid:active{background:#d4d4d9}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.row{display:grid;gap:10px}.r2{grid-template-columns:1fr 1fr}.r3{grid-template-columns:repeat(3,1fr)}.r4{grid-template-columns:repeat(4,1fr)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:99px;padding:4px;margin-bottom:12px}
+.seg button{min-height:36px;font-size:13px;background:none;color:var(--sub);border-radius:99px}
+.seg button.on{background:var(--card2);color:#fff}
+#track{height:min(52vw,230px);min-height:190px;touch-action:none;overscroll-behavior:none;border-radius:34px;background:linear-gradient(160deg,#2b2b33,#1d1d23);display:flex;align-items:center;justify-content:center;transition:background .15s}
+#track.act{background:linear-gradient(160deg,#3a3a45,#2a2a32)}
+#trackHint{font-size:12px;color:var(--sub);text-align:center;margin:10px 8px 0}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:290px;margin:4px auto}
+.pad button{min-height:78px;border-radius:30px}
+.pad .ok{border-radius:50%;background:#fff;color:#0e0e11;font-size:18px}.pad .ok:active{background:#d4d4d9}
+.deck{display:grid;grid-template-columns:1fr 1fr 78px;gap:10px;margin-top:12px}
+.deck button{min-height:64px}
+.rocker{grid-column:3;grid-row:1/3;display:flex;flex-direction:column;background:var(--card2);border-radius:99px;overflow:hidden}
+.rocker button{flex:1;border-radius:0;background:none;font-size:26px;font-weight:500}
+.rocker button:active{background:#fff;color:#0e0e11;transform:none}
+input:not([type=file]){font:inherit;color:var(--text);background:var(--card2);border:1px solid transparent;border-radius:18px;padding:14px 16px;width:100%;user-select:text;-webkit-user-select:text;outline:none}
+input:focus{border-color:#fff}
+#pin{font-size:34px;letter-spacing:.35em;text-align:center;font-weight:700;padding:16px 0 16px .35em}
+.note{font-size:13px;color:var(--sub);margin:10px 4px 0}
+#apps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+#apps button{flex-direction:column;min-height:96px;padding:10px 6px;font-size:12px;gap:8px;text-align:center;line-height:1.2;border-radius:22px}
+#apps .ic{width:50px;height:50px;border-radius:13px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;overflow:hidden}
+#apps .ic img{width:100%;height:100%;object-fit:cover;display:block}
+#toast{position:fixed;left:50%;bottom:max(90px,calc(env(safe-area-inset-bottom) + 80px));transform:translate(-50%,20px);opacity:0;background:rgba(245,245,247,.97);color:#0e0e11;font-weight:600;font-size:14px;padding:11px 18px;border-radius:99px;transition:.2s;pointer-events:none;max-width:90%;text-align:center;z-index:9}
+#toast.show{opacity:1;transform:translate(-50%,0)}#toast.err{background:#ffd9d6}
+.link{background:none;min-height:40px;color:var(--sub);font-weight:500;font-size:14px;width:100%}
+.hide{display:none!important}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:10px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(14,14,17,.95) 40%);z-index:5}
+nav div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%;max-width:440px;background:var(--card);border-radius:24px;padding:5px}
+nav button{min-height:46px;background:none;font-size:11px;flex-direction:column;gap:2px;border-radius:19px;color:var(--sub)}
+nav button svg{width:21px;height:21px}nav button.cur{background:#fff;color:#0e0e11}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:40px;border-radius:99px;padding:0 14px;font-size:14px}.chips button.on{background:#fff;color:#0e0e11}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;width:0;background:#fff;transition:width .15s}
+.lib{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:14px}.lib:last-child{border:none}
+.lib span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lib small{color:var(--sub)}.lib button{min-height:36px;padding:0 12px;font-size:13px}
+.warn{background:#2c2417;color:#ffe2b8;font-size:13px}
+</style>
+<header><h1>TV Home<small>v__VERSION__</small></h1><span id="pill" class="pill">Not paired</span></header>
+
+<section id="pairView">
+ <div class="card">
+  <h2>Pair this phone</h2>
+  <form id="pair" autocomplete="off">
+   <input id="pin" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="······" aria-label="Pairing code" required>
+   <div class="row" style="margin-top:12px"><button type="submit" class="solid">Pair</button></div>
+  </form>
+  <p class="note">On the TV open Phone web remote and choose Pair a phone (or Pair as admin for uploads and settings). Type the 6-digit code. It is valid for 2 minutes.</p>
+  <p class="note" id="why"></p>
+  <p class="note">This phone stays paired after you close the tab. Check that the certificate fingerprint your browser shows matches the TV.</p>
+ </div>
+</section>
+
+<div id="app" class="hide">
+ <section id="tab-remote">
+  <div class="seg"><button data-mode="touch" class="on">Touch</button><button data-mode="arrows">Arrows</button><button data-mode="pointer">Pointer</button></div>
+  <div id="trackWrap"><div id="track"></div><p id="trackHint"></p></div>
+  <div id="arrowWrap" class="hide"><div class="pad" id="pad1">
+   <span></span><button data-c="up" data-rep aria-label="Up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><span></span>
+   <button data-c="left" data-rep aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+   <button class="ok" data-c="ok">OK</button>
+   <button data-c="right" data-rep aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+   <span></span><button data-c="down" data-rep aria-label="Down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><span></span>
+  </div></div>
+  <div id="adbNote" class="card warn hide" style="margin-top:12px"><b>System-wide keys are off.</b> Arrows only work inside TV Home; OK acts as play/pause. Turn on Wireless debugging and pair it in TV Home settings. <span id="adbWhy"></span></div>
+
+  <div class="deck">
+   <button data-c="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+   <button data-c="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></button>
+   <div class="rocker"><button data-c="volup" data-rep aria-label="Volume up">+</button><button data-c="voldown" data-rep aria-label="Volume down">−</button></div>
+   <button data-c="playpause" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path d="M5 4l10 8-10 8V4z"/><path d="M19 5v14"/></svg></button>
+   <button data-c="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M17 9l4 6M21 9l-4 6"/></svg></button>
+  </div>
+  <div class="row r3" style="margin-top:10px">
+   <button data-c="previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5L9 12l10 7V5z"/></svg></button>
+   <button data-c="controls"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Control</button>
+   <button data-c="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7V5z"/></svg></button>
+  </div>
+
+  <div id="typeCard" class="card" style="margin-top:12px">
+   <h2>Keyboard</h2>
+   <input id="typeIn" type="text" autocomplete="off" autocapitalize="sentences" placeholder="Open a search box on the TV, then type here">
+   <div class="row r2" style="margin-top:10px"><button id="typeEnter" class="solid">Enter</button><button id="typeClear">Clear</button></div>
+  </div>
+ </section>
+
+ <section id="tab-apps" class="hide">
+  <div class="card"><h2>Apps</h2>
+   <button id="load" style="width:100%">Show TV apps</button>
+   <input id="filter" class="hide" placeholder="Search apps" style="margin-top:10px" aria-label="Search apps">
+   <div id="apps"></div>
+  </div>
+ </section>
+
+ <section id="tab-send" class="hide">
+  <div class="card">
+   <h2>Send to TV</h2>
+   <div class="row r2">
+    <button data-pick="show" class="solid">Photo / video</button>
+    <button data-pick="library" data-admin>Add to screensaver</button>
+    <button data-pick="wallpaper" data-admin style="grid-column:1/-1">Set as wallpaper</button>
+   </div>
+   <div id="adminNote" class="note hide">Uploads need an admin pairing. On the TV choose Pair a phone as admin.</div>
+   <div class="bar hide" id="bar"><i id="barFill"></i></div>
+   <input type="file" id="file" class="hide">
+  </div>
+  <div class="card">
+   <h2>Playback on TV</h2>
+   <div class="row r4">
+    <button data-c="previous" aria-label="Back 10 seconds">−10s</button>
+    <button data-c="play" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z"/></svg></button>
+    <button data-c="next" aria-label="Forward 10 seconds">+10s</button>
+    <button data-c="share_stop" class="solid">Stop</button>
+   </div>
+  </div>
+  <div class="card" id="libCard"><h2>Screensaver library</h2><div id="libList"><p class="note">Loading…</p></div></div>
+ </section>
+
+ <section id="tab-custom" class="hide">
+  <div class="card" data-admin>
+   <h2>Design Home</h2>
+   <div class="note">Drag a widget to move it, drag its corner to resize, then Save. Only widgets on the canvas appear on the TV.</div>
+   <style>#dz{position:relative;width:100%;aspect-ratio:2.4/1;margin:10px 0;background:#0b0b10;border:1px solid #2a2a35;border-radius:10px;overflow:hidden;
+    background-image:linear-gradient(#ffffff10 1px,transparent 1px),linear-gradient(90deg,#ffffff10 1px,transparent 1px);background-size:calc(100%/24) calc(100%/12)}
+    .dzi{position:absolute;box-sizing:border-box;border:1px solid #7cc4e0;background:#7cc4e022;border-radius:6px;color:#fff;font-size:11px;padding:3px 5px;overflow:hidden;touch-action:none;user-select:none}
+    .dzi.sel{border:2px solid #fff;background:#7cc4e044}.dzh{position:absolute;right:0;bottom:0;width:18px;height:18px;background:#fff;opacity:.85;border-radius:6px 0 6px 0}</style>
+   <div id="dz"></div>
+   <div class="row r2" style="margin-bottom:8px"><select id="dzAdd" style="grid-column:1/-1"></select></div>
+   <div class="row r2">
+    <button id="dzSave" class="solid">Save to TV</button>
+    <button id="dzDel">Remove selected</button>
+    <button id="dzOn"></button>
+    <button id="dzReset">Reset layout</button>
+   </div>
+  </div>
+  <div class="card">
+   <h2>Open on the TV</h2>
+   <div class="row r2">
+    <button data-c="edit_home" class="solid">Edit home screen</button>
+    <button data-c="open_settings">Launcher settings</button>
+    <button data-c="open_quick" style="grid-column:1/-1">Home &amp; permissions</button>
+   </div>
+   <div class="pad" id="pad2" style="margin-top:14px"></div>
+   <p class="note">Use the arrows and OK to move around the editor or settings on the TV.</p>
+  </div>
+  <div id="wallCards">
+   <div class="card"><h2>Screen dimming</h2><div class="chips" id="dimChips"></div></div>
+   <div class="card"><h2>Each wallpaper stays</h2><div class="chips" id="stayChips"></div></div>
+   <div class="card"><h2>Wallpaper sources</h2><div class="chips" id="subChips"></div>
+    <div class="row r2" style="margin-top:12px"><input id="subIn" placeholder="Add subreddit, e.g. Art"><button id="subAdd">Add</button></div>
+    <div class="row" style="margin-top:10px"><button id="nextWall">Next wallpaper</button></div></div>
+   <div class="card"><h2>Reddit wallpaper changes every</h2><div class="chips" id="redditChips"></div></div>
+  </div>
+  <div id="wallAdmin" class="card warn hide">Wallpaper and screensaver settings need an admin pairing. On the TV choose Pair a phone as admin.</div>
+ </section>
+
+ <button id="forget" class="link">Forget this phone</button>
+</div>
+
+<nav id="nav" class="hide"><div>
+ <button data-tab="remote" class="cur"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="5"/><circle cx="12" cy="9" r="2"/></svg>Remote</button>
+ <button data-tab="apps"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Apps</button>
+ <button data-tab="send"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>Send</button>
+ <button data-tab="custom"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Customise</button>
+</div></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+
+'use strict';
+const $=id=>document.getElementById(id);
+const cookie={getItem(k){const m=document.cookie.match(new RegExp('(?:^|; )'+k+'=([^;]*)'));return m?decodeURIComponent(m[1]):null},
+ setItem(k,v){document.cookie=k+'='+encodeURIComponent(v)+'; max-age=2592000; path=/; secure; samesite=strict'},
+ removeItem(k){document.cookie=k+'=; max-age=0; path=/; secure; samesite=strict'}};
+const ls=(()=>{try{localStorage.setItem('t','1');localStorage.removeItem('t');return localStorage}catch(_){return null}})();
+/* the token is kept in localStorage and mirrored in a cookie (cookies survive a changed port and some private-tab modes) */
+const store={getItem(k){let v=null;try{v=ls&&ls.getItem(k)}catch(_){}return v!==null&&v!==undefined?v:cookie.getItem(k)},
+ setItem(k,v){try{ls&&ls.setItem(k,v)}catch(_){}cookie.setItem(k,v)},
+ removeItem(k){try{ls&&ls.removeItem(k)}catch(_){}cookie.removeItem(k)}};
+let token=store.getItem('tvhomeRemote')||'',admin=store.getItem('tvhomeAdmin')==='1',busy=false,toastTimer=0,allApps=[],tab='remote',lastToast='';
+function toast(msg,err){const t=$('toast');t.textContent=msg;t.className='show'+(err?' err':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className=''},err?3400:1200)}
+function view(){const on=!!token;$('pairView').classList.toggle('hide',on);$('app').classList.toggle('hide',!on);$('nav').classList.toggle('hide',!on);const p=$('pill');p.textContent=on?(admin?'Admin':'Connected'):'Not paired';p.className='pill'+(on?' on':'');
+ document.querySelectorAll('[data-admin]').forEach(b=>b.classList.toggle('hide',!admin));$('adminNote').classList.toggle('hide',admin);$('libCard').classList.toggle('hide',!admin);
+ $('wallCards').classList.toggle('hide',!admin);$('wallAdmin').classList.toggle('hide',admin)}
+async function request(path,body){
+ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(body)});
+ let j={};try{j=await r.json()}catch(_){}
+ if(!r.ok){const e=Error(j.error||('Request rejected ('+r.status+')'));e.status=r.status;throw e}
+ return j}
+function lost(e){if(e.status===401||/revoked|disabled|unauthor|pair again/i.test(e.message)){try{store.setItem('tvhomeWhy','The TV no longer recognises this phone (revoked, expired, or the TV lost its saved list). Pair again.')}catch(_){}token='';admin=false;store.removeItem('tvhomeRemote');store.removeItem('tvhomeAdmin');view();return true}return false}
+function fail(e){if(e.status===429)return;if(!lost(e)){if(e.message!==lastToast||!$('toast').classList.contains('show'))toast(e.message,true);lastToast=e.message}}
+$('pair').onsubmit=async e=>{e.preventDefault();try{const j=await request('/pair',{pin:$('pin').value});token=j.token;admin=!!j.admin;store.removeItem('tvhomeWhy');store.setItem('tvhomeRemote',token);store.setItem('tvhomeAdmin',admin?'1':'0');$('pin').value='';view();toast(admin?'Paired as admin':'Paired');startPolling()}catch(x){toast(x.message,true)}};
+async function send(command,pkg,quiet,extra){
+ if(busy)return;busy=true;
+ try{await request('/command',Object.assign({command,package:pkg||''},extra||{}));if(!quiet)toast('Sent')}
+ catch(e){fail(e)}
+ finally{busy=false}}
+function bind(root){root.querySelectorAll('[data-c]').forEach(b=>{if(b._b)return;b._b=1;
+ let hold=0,rep=0;const stop=()=>{clearTimeout(hold);clearInterval(rep);b.classList.remove('down')};
+ b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('down');if(navigator.vibrate)navigator.vibrate(8);send(b.dataset.c,'',true);
+  if(b.hasAttribute('data-rep'))hold=setTimeout(()=>{rep=setInterval(()=>send(b.dataset.c,'',true),170)},380)});
+ ['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,stop));
+ b.addEventListener('contextmenu',e=>e.preventDefault())})}
+$('pad2').innerHTML=$('pad1').innerHTML;bind(document);
+
+/* tabs */
+function show(t){tab=t;['remote','apps','send','custom'].forEach(n=>$('tab-'+n).classList.toggle('hide',n!==t));document.querySelectorAll('nav [data-tab]').forEach(b=>b.classList.toggle('cur',b.dataset.tab===t));
+ if(t==='send'&&admin)loadLib();if(t==='custom'&&admin){loadSettings();loadDesign()}window.scrollTo(0,0)}
+document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+
+/* apps with icons */
+function render(){const q=$('filter').value.trim().toLowerCase(),box=$('apps');box.textContent='';
+ allApps.filter(a=>!q||a.name.toLowerCase().includes(q)).forEach(app=>{
+  const b=document.createElement('button'),ic=document.createElement('span'),nm=document.createElement('span');
+  ic.className='ic';ic.textContent=(app.name||'?').trim().charAt(0).toUpperCase();nm.textContent=app.name;
+  b.append(ic,nm);b.onclick=()=>send('launch',app.package);box.appendChild(b);icon(app.package,ic)})}
+const icons=new Map(),queue=[];let active=0;
+function icon(pkg,el){if(icons.has(pkg)){showIcon(el,icons.get(pkg));return}queue.push({pkg,el});pump()}
+function showIcon(el,png){if(!png)return;const i=new Image();i.alt='';i.src='data:image/png;base64,'+png;el.textContent='';el.appendChild(i)}
+function pump(){while(active<3&&queue.length){const {pkg,el}=queue.shift();active++;(async()=>{try{if(!icons.has(pkg)){const j=await request('/icon',{package:pkg});icons.set(pkg,j.png)}showIcon(el,icons.get(pkg))}catch(e){icons.set(pkg,'')}finally{active--;pump()}})()}}
+$('load').onclick=async()=>{try{const j=await request('/apps',{});allApps=j.apps||[];$('filter').classList.remove('hide');render();$('load').textContent='Refresh apps'}catch(e){fail(e)}};
+$('filter').oninput=render;
+$('forget').onclick=()=>{token='';admin=false;store.removeItem('tvhomeRemote');store.removeItem('tvhomeAdmin');view();toast('Forgotten on this phone. Use Revoke on the TV to end all sessions.')};
+
+/* typing: always available; sends the full text plus the change so the TV can type it like a keyboard */
+let sentText='',textBusy=false,textPending=null,typeTimer=0;
+async function pushText(v){textPending=v;if(textBusy)return;textBusy=true;
+ try{while(textPending!==null){const cur=textPending;textPending=null;let p=0;const m=Math.min(cur.length,sentText.length);while(p<m&&cur[p]===sentText[p])p++;
+  try{await request('/command',{command:'edit',full:cur,add:cur.slice(p),del:sentText.length-p});sentText=cur}catch(e){if(e.status===429){await new Promise(r=>setTimeout(r,130));if(textPending===null)textPending=cur}else throw e}}}
+ catch(e){fail(e)}finally{textBusy=false}}
+$('typeIn').oninput=()=>{clearTimeout(typeTimer);typeTimer=setTimeout(()=>pushText($('typeIn').value),90)};
+$('typeIn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send('enter','',false)}};
+$('typeEnter').onclick=()=>send('enter','',false);
+$('typeClear').onclick=()=>{$('typeIn').value='';pushText('')};
+let polling=0;
+function startPolling(){clearInterval(polling);polling=setInterval(async()=>{if(!token||document.hidden)return;
+ try{const s=await request('/state',{});const card=$('typeCard'),inp=$('typeIn');
+  if(document.activeElement!==inp&&!inp.value){inp.placeholder=s.editable?(s.password?'Password field (not shown)':'Type here'):'Open a search box on the TV, then type here'}
+  $('adbNote').classList.toggle('hide',s.adb!==false);if(s.adb===false)$('adbWhy').textContent=s.adbError?'('+s.adbError+')':''}catch(e){if(e.status===401)lost(e)}},1500)}
+
+/* touch surface: Touch = swipes become D-pad steps (like the Apple TV remote), Pointer = on-screen pointer */
+const track=$('track');const pts=new Map();let padMode='touch',acc={dx:0,dy:0},sc={dx:0,dy:0},pbusy=false,moved=false,t0=0,maxT=0,longFired=false,longTimer=0,navX=0,navY=0,keyQ=[],keyBusy=false;
+const STEP=34;
+async function pointer(act,dx,dy){try{await request('/pointer',{act,dx:Math.round(dx||0),dy:Math.round(dy||0)})}catch(e){fail(e)}}
+async function flushKeys(){if(keyBusy||!keyQ.length)return;keyBusy=true;const batch=keyQ.splice(0,6).join(',');try{await request('/command',{command:'keys',text:batch})}catch(e){fail(e)}keyBusy=false}
+setInterval(flushKeys,90);
+function navMove(dx,dy){navX+=dx;navY+=dy;
+ if(Math.abs(navX)>=Math.abs(navY)){while(Math.abs(navX)>=STEP){keyQ.push(navX>0?'right':'left');navX-=Math.sign(navX)*STEP;navY=0}}
+ else{while(Math.abs(navY)>=STEP){keyQ.push(navY>0?'down':'up');navY-=Math.sign(navY)*STEP;navX=0}}
+ if(keyQ.length>12)keyQ.splice(0,keyQ.length-12)}
+setInterval(async()=>{if(padMode!=='pointer'||pbusy||(!acc.dx&&!acc.dy))return;pbusy=true;const dx=acc.dx,dy=acc.dy;acc.dx=acc.dy=0;await pointer('move',dx,dy);pbusy=false},40);
+async function flushScroll(){if(Math.abs(sc.dx)<1&&Math.abs(sc.dy)<1)return;const dx=sc.dx*2.5,dy=sc.dy*2.5;sc.dx=sc.dy=0;await pointer('scroll',dx,dy)}
+track.addEventListener('pointerdown',e=>{e.preventDefault();track.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pts.size===1){moved=false;t0=Date.now();maxT=1;longFired=false;navX=navY=0;track.classList.add('act');longTimer=setTimeout(()=>{if(!moved&&pts.size===1){longFired=true;if(navigator.vibrate)navigator.vibrate(20);if(padMode==='pointer')pointer('long');else send('ok','',true)}},550)}
+ else maxT=Math.max(maxT,pts.size)});
+track.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;e.preventDefault();const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(Math.abs(dx)+Math.abs(dy)>2)moved=true;
+ if(padMode==='touch'){navMove(dx/pts.size,dy/pts.size);return}
+ if(pts.size===1){const g=1.4+Math.min(Math.hypot(dx,dy)/8,2.2);acc.dx+=dx*g;acc.dy+=dy*g}
+ else{sc.dx+=dx/pts.size;sc.dy+=dy/pts.size;if(Math.abs(sc.dx)+Math.abs(sc.dy)>60)flushScroll()}});
+function lift(e){if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);clearTimeout(longTimer);
+ if(pts.size===0){track.classList.remove('act');const quick=Date.now()-t0<260;
+  if(!moved&&quick&&!longFired){if(maxT>=2)send('back','',true);else if(padMode==='pointer')pointer('tap');else send('ok','',true)}
+  else if(padMode==='pointer'&&maxT>=2)flushScroll();maxT=0}}
+track.addEventListener('pointerup',lift);track.addEventListener('pointercancel',lift);
+function setMode(m){padMode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===m));
+ $('trackWrap').classList.toggle('hide',m==='arrows');$('arrowWrap').classList.toggle('hide',m!=='arrows');
+ $('trackHint').textContent=m==='pointer'?'Slide to move the pointer. Tap to click, hold to long-press, two fingers scroll':'Swipe to move · tap to select · two-finger tap for back';
+ if(m!=='pointer')pointer('hide');try{store.setItem('tvhomeMode',m)}catch(_){}}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+
+/* send media */
+let fileKind='show';
+document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{fileKind=b.dataset.pick;const f=$('file');f.accept=fileKind==='wallpaper'?'image/*':'image/*,video/*';f.value='';f.click()});
+const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm','video/x-matroska':'mkv','video/3gpp':'3gp'};
+$('file').onchange=()=>{const f=$('file').files[0];if(f)upload(f,fileKind)};
+function upload(f,kind){
+ const isVideo=f.type.startsWith('video/');
+ if(!isVideo&&f.size>40*1048576){toast('Photos up to 40 MB',true);return}
+ if(isVideo&&f.size>1536*1048576){toast('Videos up to 1.5 GB',true);return}
+ const ext=EXT[f.type]||(f.name.split('.').pop()||'').toLowerCase();
+ const base=(f.name.replace(/\.[^.]*$/,'')||'upload').replace(/[^A-Za-z0-9._ -]/g,'_').slice(0,60);
+ const x=new XMLHttpRequest();x.open('POST','/upload?kind='+kind+'&name='+encodeURIComponent(base+'.'+ext));
+ x.setRequestHeader('Authorization','Bearer '+token);x.setRequestHeader('Content-Type','application/octet-stream');
+ const bar=$('bar'),fill=$('barFill');bar.classList.remove('hide');fill.style.width='0';
+ x.upload.onprogress=e=>{if(e.lengthComputable)fill.style.width=(e.loaded/e.total*100)+'%'};
+ x.onload=()=>{bar.classList.add('hide');let j={};try{j=JSON.parse(x.responseText)}catch(_){}
+  if(x.status===200){toast(j.message||'Done');if(kind==='library')loadLib()}
+  else{const e=Error(j.error||('Upload failed ('+x.status+')'));e.status=x.status;fail(e)}};
+ x.onerror=()=>{bar.classList.add('hide');toast('Upload failed. Check the TV is on and the file type is supported.',true)};
+ x.send(f)}
+function fmt(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.round(n/1024)+' KB'}
+async function loadLib(){try{const j=await request('/library',{});renderLib(j)}catch(e){fail(e)}}
+function renderLib(j){const box=$('libList');box.textContent='';
+ if(!j.items.length){const p=document.createElement('p');p.className='note';p.textContent='Nothing yet. Add photos or videos with the buttons above.';box.appendChild(p);return}
+ j.items.forEach(it=>{const r=document.createElement('div');r.className='lib';const n=document.createElement('span');n.textContent=it.name;const s=document.createElement('small');s.textContent=fmt(it.size);
+  const d=document.createElement('button');d.textContent='Delete';d.onclick=async()=>{try{renderLib(await request('/library',{op:'delete',id:it.id}));toast('Deleted')}catch(e){fail(e)}};
+  r.append(n,s,d);box.appendChild(r)})}
+
+/* wallpapers and settings (admin) */
+function chip(box,label,on,fn){const b=document.createElement('button');b.textContent=label;if(on)b.classList.add('on');b.onclick=fn;box.appendChild(b)}
+async function loadSettings(){try{renderSettings(await request('/settings',{op:'get'}))}catch(e){fail(e)}}
+async function setSetting(key,value){try{renderSettings(await request('/settings',{op:'set',key,value:String(value)}));toast('Saved')}catch(e){fail(e)}}
+function renderSettings(s){
+ const dm=$('dimChips');dm.textContent='';s.dimOptions.forEach(x=>chip(dm,x.label,x.id===s.dim,()=>setSetting('dim',x.id)));
+ const st=$('stayChips');st.textContent='';s.stayOptions.forEach(v=>chip(st,v>=60?(v/60)+' min':v+' sec',v===s.stay,()=>setSetting('stay',v)));
+ const sb=$('subChips');sb.textContent='';s.subs.forEach(x=>chip(sb,x.label,x.on,()=>setSetting('toggle_sub',x.id)));
+ const rc=$('redditChips');rc.textContent='';s.redditOptions.forEach(v=>chip(rc,v>=60?(v/60)+' h':v+' min',v===s.redditMins,()=>setSetting('reddit_interval',v)))}
+$('subAdd').onclick=()=>{const v=$('subIn').value.trim();if(v){setSetting('add_sub',v);$('subIn').value=''}};
+$('nextWall').onclick=()=>setSetting('next_wall','1');
+
+(()=>{const w=$('why');if(!token){const r=store.getItem('tvhomeWhy');w.textContent=r?r:'No saved login found on this phone for this address ('+location.host+').';}})();
+view();setMode((()=>{try{return store.getItem('tvhomeMode')||'touch'}catch(_){return 'touch'}})());if(token)startPolling();
+
+/* Design Home (admin) */
+let D={items:[],avail:[],on:false,sel:-1};
+function nmOf(id){const a=D.avail.find(x=>x.id===id);return a?a.name:id}
+function drawDesign(){
+ const z=$('dz');if(!z)return;z.textContent='';
+ D.items.forEach((it,i)=>{const d=document.createElement('div');d.className='dzi'+(i===D.sel?' sel':'');
+  d.style.left=(it.x/24*100)+'%';d.style.top=(it.y/12*100)+'%';d.style.width=(it.w/24*100)+'%';d.style.height=(it.h/12*100)+'%';d.textContent=nmOf(it.id);
+  const h=document.createElement('i');h.className='dzh';d.appendChild(h);
+  d.onpointerdown=e=>{D.sel=i;startDrag(e,i,e.target===h?'size':'move')};z.appendChild(d)});
+ const s=$('dzAdd');s.textContent='';const o0=document.createElement('option');o0.value='';o0.textContent='Add a widget…';s.appendChild(o0);
+ D.avail.filter(a=>!D.items.some(x=>x.id===a.id)).forEach(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.name;s.appendChild(o)});
+ $('dzOn').textContent=D.on?'Canvas Home: On':'Canvas Home: Off'}
+function startDrag(e,i,mode){e.preventDefault();e.stopPropagation();const r=$('dz').getBoundingClientRect(),it=D.items[i],cw=r.width/24,ch=r.height/12,sx=e.clientX,sy=e.clientY,o={x:it.x,y:it.y,w:it.w,h:it.h};
+ const mv=ev=>{const dx=Math.round((ev.clientX-sx)/cw),dy=Math.round((ev.clientY-sy)/ch);
+  if(mode==='move'){it.x=Math.max(0,Math.min(24-it.w,o.x+dx));it.y=Math.max(0,Math.min(12-it.h,o.y+dy))}
+  else{it.w=Math.max(2,Math.min(24-it.x,o.w+dx));it.h=Math.max(1,Math.min(12-it.y,o.h+dy))}
+  drawDesign()};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);drawDesign()}
+async function designCall(body,msg){try{const j=await request('/layout',body);D.items=j.items;D.avail=j.available;D.on=j.on;D.sel=-1;drawDesign();if(msg)toast(msg)}catch(e){if(!lost(e))toast(e.message,true)}}
+function loadDesign(){designCall({op:'get'})}
+$('dzAdd').onchange=e=>{const id=e.target.value;if(!id)return;let y=0;D.items.forEach(x=>{y=Math.max(y,x.y+x.h)});if(y>10)y=0;D.items.push({id:id,x:0,y:y,w:8,h:Math.min(4,12-y)});D.sel=D.items.length-1;drawDesign()};
+$('dzDel').onclick=()=>{if(D.sel>=0){D.items.splice(D.sel,1);D.sel=-1;drawDesign()}};
+$('dzSave').onclick=()=>designCall({op:'set',items:D.items.map(x=>({id:x.id,x:x.x,y:x.y,w:x.w,h:x.h}))},'Saved on the TV');
+$('dzOn').onclick=()=>designCall({op:'enable',on:!D.on},D.on?'Canvas Home off':'Canvas Home on');
+$('dzReset').onclick=()=>designCall({op:'reset'},'Layout reset');
+</script>
+</html>

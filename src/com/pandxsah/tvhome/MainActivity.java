@@ -498,7 +498,7 @@ public class MainActivity extends Activity {
         // Opened from the app list while another launcher is the home screen: offer once to take over.
         if (SetupActivity.done(this) && !Perms.isDefaultHome(this) && !prefs.getBoolean("asked_default_home", false)) {
             prefs.edit().putBoolean("asked_default_home", true).apply();
-            new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            new AlertDialog.Builder(this, R.style.TvHomeDialog)
                     .setTitle(I18n.s(this, "Make TV Home your home screen?", "TV Home ana ekranınız yapılsın mı?"))
                     .setMessage(I18n.s(this, "The Home button on the remote will open TV Home.", "Kumandadaki Ana Ekran düğmesi TV Home'ı açacaktır."))
                     .setPositiveButton(I18n.s(this, "Make Home Screen", "Ana Ekran Yap"), (d, w) -> Perms.requestDefaultHome(this))
@@ -614,6 +614,11 @@ public class MainActivity extends Activity {
         sceneHome = new SceneHome(this);
         root.addView(sceneHome.sceneView, match());
 
+        appBackdrop = new ImageView(this);
+        appBackdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        appBackdrop.setAlpha(0f);
+        root.addView(appBackdrop, match());
+
         heroBack = heroLayer();
         heroFront = heroLayer();
         root.addView(heroBack, match());
@@ -676,6 +681,7 @@ public class MainActivity extends Activity {
         shelfView = shelf;
         buildHeroInfo(shelf);
         buildClassicShelfOverlays(shelf);
+        buildInfoPanel(shelf);
         titleBox = new LinearLayout(this);
         titleBox.setOrientation(LinearLayout.VERTICAL);
         titleBox.setPadding(side, 0, side, dp(26));
@@ -915,6 +921,7 @@ public class MainActivity extends Activity {
         updateWeather();
 
         setContentView(root);
+        StartupSplash.maybePlay(this, root);
     }
 
     void syncClassicClockAndWeatherUi() {
@@ -1025,8 +1032,8 @@ public class MainActivity extends Activity {
         if (folderMode) {
             shown.addAll(effectiveOtherApps);
         } else {
-            shown.addAll(apps);
-            if (!effectiveOtherApps.isEmpty()) shown.add(folderEntry());
+            shown.addAll(gamesModeOn(this) ? gamesFilter(new ArrayList<>(apps)) : apps);
+            if (!effectiveOtherApps.isEmpty() && !gamesModeOn(this)) shown.add(folderEntry());
         }
         // Like tvOS, the home grid has no big title; only the folder gets a header.
         titleBox.setVisibility(folderMode ? View.VISIBLE : View.GONE);
@@ -1109,6 +1116,13 @@ public class MainActivity extends Activity {
                 new int[]{0x1AFFFFFF, 0x00FFFFFF}));
         topSheen.setAlpha(0f);
         tile.addView(topSheen, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, cardH / 2, Gravity.TOP));
+        View ring = new View(this);
+        GradientDrawable ringBg = new GradientDrawable();
+        ringBg.setCornerRadius(cardRadius);
+        ringBg.setStroke(Math.max(2, dp(2)), 0xE6FFFFFF);
+        ring.setBackground(ringBg);
+        ring.setAlpha(0f);
+        tile.addView(ring, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         TextView label = text(15, Ui.font(this, "medium"), 0f);
         label.setText(a.label);
@@ -1134,6 +1148,7 @@ public class MainActivity extends Activity {
                     label.animate().alpha(1f).translationY(cardH * (FOCUS_SCALE - 1f) / 2f).setDuration(160).start();
                 }
                 topSheen.setAlpha(1f);
+                ring.setAlpha(1f);
                 onTileFocused(index);
             } else {
                 cell.setTranslationZ(0);
@@ -1141,6 +1156,7 @@ public class MainActivity extends Activity {
                 v.animate().scaleX(1f).scaleY(1f).setDuration(140).setInterpolator(EASE).start();
                 label.animate().alpha(0f).translationY(0).setDuration(120).start();
                 topSheen.setAlpha(0f);
+                ring.setAlpha(0f);
             }
         });
         tile.setCameraDistance(9000 * unit);
@@ -2268,6 +2284,7 @@ public class MainActivity extends Activity {
     /** Carousel vs launcher background: crossfade between them. */
     void setHeroShown(boolean show) {
         show = show && !heroItems.isEmpty() && !folderMode;
+        if (show) fadeBackdrop(null, "");
         if (show == heroShown) return;
         heroShown = show;
         glassBg = show && heroBlur != null ? heroBlur : wallBlur;
@@ -2533,6 +2550,22 @@ public class MainActivity extends Activity {
         if (classicDashboardBox != null) {
             shelf.removeView(classicDashboardBox);
         }
+        if (CanvasHome.enabled(this)) {
+            int cw = screenW - 2 * side, chh = shelfH - dp(40);
+            classicDashboardCards.clear();
+            FrameLayout canvas = CanvasHome.build(this, cw, chh, classicDashboardCards);
+            FrameLayout wrap = new FrameLayout(this);
+            wrap.setClipChildren(false);
+            wrap.addView(canvas, new FrameLayout.LayoutParams(cw, chh));
+            classicDashboardBox = wrap;
+            classicDashboardBox.setVisibility(View.GONE);
+            classicDashboardBox.setAlpha(0f);
+            FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(cw, chh, Gravity.TOP | Gravity.START);
+            clp.leftMargin = side;
+            clp.topMargin = dp(20);
+            shelf.addView(classicDashboardBox, clp);
+            return;
+        }
         classicDashboardBox = HomeDashboard.buildRow(
                 this, unit, screenW, side, classicDashboardCards, glassSource);
         classicDashboardBox.setVisibility(View.GONE);
@@ -2563,6 +2596,18 @@ public class MainActivity extends Activity {
     }
 
     void syncClassicTopShelfForIndex(int index) {
+        if (CanvasHome.enabled(this) && !folderMode && !Scenes.isScenesLook(this)) {
+            activeClassicCwPkg = null;
+            hideClassicCw();
+            showClassicDashboard();
+            return;
+        }
+        if (gamesModeOn(this) && !folderMode && !Scenes.isScenesLook(this)) {
+            activeClassicCwPkg = null;
+            hideClassicCw();
+            hideClassicDashboard();
+            return;
+        }
         if (Scenes.isScenesLook(this) || folderMode) {
             activeClassicCwPkg = null;
             hideClassicCw();
@@ -2605,14 +2650,14 @@ public class MainActivity extends Activity {
 
     void showClassicDashboard() {
         if (classicDashboardBox == null) return;
-        if (!HomeDashboard.isAnyEnabled(this) || folderMode) {
+        if ((!HomeDashboard.isAnyEnabled(this) && !CanvasHome.enabled(this)) || folderMode) {
             hideClassicDashboard();
             return;
         }
-        if (classicDashboardCards.isEmpty() && shelfView != null) {
+        if (classicDashboardCards.isEmpty() && shelfView != null && !CanvasHome.enabled(this)) {
             rebuildClassicDashboardBox(shelfView);
         }
-        if (classicDashboardCards.isEmpty()) return;
+        if (classicDashboardCards.isEmpty() && !CanvasHome.enabled(this)) return;
         classicDashboardBox.animate().cancel();
         if (classicDashboardBox.getVisibility() != View.VISIBLE) {
             classicDashboardBox.setVisibility(View.VISIBLE);
@@ -3423,11 +3468,194 @@ public class MainActivity extends Activity {
 
     ObjectAnimator scrollAnim;
 
+    // ---------------------------------------------------------------- games mode
+
+    static boolean gamesModeOn(Context c) {
+        return Profiles.homePrefs(c).getBoolean("games_mode", false);
+    }
+
+    boolean isGameApp(AppEntry e) {
+        if (e == null || e.pkg == null) return false;
+        String p = e.pkg;
+        if (p.equals("com.nvidia.geforcenow") || p.equals("com.valvesoftware.steamlink")
+                || p.equals("com.microsoft.xcloud") || p.startsWith("com.playstation")) return true;
+        try {
+            ApplicationInfo ai = getPackageManager().getApplicationInfo(p, 0);
+            return ai.category == ApplicationInfo.CATEGORY_GAME || (ai.flags & ApplicationInfo.FLAG_IS_GAME) != 0;
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    /** Games mode keeps game apps, the Inputs card and Settings; if no games are found it shows everything. */
+    List<AppEntry> gamesFilter(List<AppEntry> all) {
+        List<AppEntry> out = new ArrayList<>();
+        boolean anyGame = false;
+        for (AppEntry e : all) {
+            boolean g = isGameApp(e);
+            if (g) anyGame = true;
+            if (g || INPUTS_KEY.equals(e.key) || isSettings(e)) out.add(e);
+        }
+        return anyGame ? out : all;
+    }
+
+    // ---------------------------------------------------------------- glass info panel
+
+    LinearLayout infoPanel;
+    final Runnable infoUpdate = this::updateInfoPanel;
+    TextView infoSub, infoName, infoMeta;
+    String infoNameText = "", infoSubText = "", infoMetaText = "";
+
+    void buildInfoPanel(FrameLayout shelf) {
+        infoPanel = new LinearLayout(this);
+        infoPanel.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(16));
+        bg.setColor(0x26FFFFFF);
+        bg.setStroke(Math.max(1, dp(1) / 2), 0x55FFFFFF);
+        infoPanel.setBackground(bg);
+        infoPanel.setPadding(dp(18), dp(12), dp(22), dp(14));
+        infoSub = text(12f, Ui.font(this, "medium"), 0.75f);
+        infoName = text(26f, Ui.font(this, "display"), 1f);
+        infoName.setSingleLine(true);
+        infoName.setEllipsize(TextUtils.TruncateAt.END);
+        infoMeta = text(13f, Ui.font(this, "regular"), 0.85f);
+        infoMeta.setSingleLine(true);
+        infoMeta.setEllipsize(TextUtils.TruncateAt.END);
+        infoPanel.addView(infoSub);
+        infoPanel.addView(infoName);
+        infoPanel.addView(infoMeta);
+        infoPanel.setAlpha(0f);
+        infoPanel.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                screenW * 45 / 100, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+        lp.leftMargin = side;
+        lp.bottomMargin = dp(26);
+        shelf.addView(infoPanel, lp);
+    }
+
+    /** Shown only while neither Continue Watching nor the dashboard cards occupy the shelf. */
+    void updateInfoPanel() {
+        if (infoPanel == null) return;
+        boolean busy = (classicCwBox != null && classicCwBox.getVisibility() == View.VISIBLE)
+                || (classicDashboardBox != null && classicDashboardBox.getVisibility() == View.VISIBLE);
+        boolean show = !busy && !folderMode && !Scenes.isScenesLook(this) && !heroShown
+                && !infoNameText.isEmpty() && (appBackdropOn(this) || gamesModeOn(this));
+        if (show) {
+            infoSub.setText(infoSubText);
+            infoName.setText(infoNameText);
+            infoMeta.setText(infoMetaText);
+            infoMeta.setVisibility(infoMetaText.isEmpty() ? View.GONE : View.VISIBLE);
+            infoPanel.animate().cancel();
+            if (infoPanel.getVisibility() != View.VISIBLE) {
+                infoPanel.setVisibility(View.VISIBLE);
+                infoPanel.setAlpha(0f);
+            }
+            infoPanel.animate().alpha(1f).setDuration(220).start();
+        } else if (infoPanel.getVisibility() == View.VISIBLE) {
+            infoPanel.animate().cancel();
+            infoPanel.setAlpha(0f);
+            infoPanel.setVisibility(View.GONE);
+        }
+    }
+
+    // ---------------------------------------------------------------- per-app backdrop
+
+    ImageView appBackdrop;
+    int appBackdropGen;
+    String appBackdropKey = "";
+
+    static boolean appBackdropOn(Context c) {
+        return Profiles.homePrefs(c).getBoolean("app_backdrop", true);
+    }
+
+    /**
+     * Focused app -> full-screen backdrop. Streaming apps use artwork of a title that service carries
+     * (from the cached suggestions); every other app gets a darkened, desaturated blur of its own banner.
+     */
+    void followBackdrop(AppEntry a) {
+        if (appBackdrop == null || a == null || Scenes.isScenesLook(this) || !appBackdropOn(this) || folderMode) {
+            fadeBackdrop(null, "");
+            return;
+        }
+        infoNameText = a.label == null ? "" : a.label;
+        infoSubText = "";
+        infoMetaText = "";
+        if (a.key.equals(appBackdropKey)) { handler.post(infoUpdate); return; }
+        final int gen = ++appBackdropGen;
+        io.execute(() -> {
+            Bitmap out = null;
+            try {
+                List<Suggestions.Item> all = Suggestions.cached(this, true);
+                List<Suggestions.Item> mine = new ArrayList<>();
+                if (all != null) for (Suggestions.Item it : all) {
+                    Suggestions.Provider pr = it.provider();
+                    boolean match = (it.pkg != null && !it.pkg.isEmpty() && it.pkg.equals(a.pkg))
+                            || (pr != null && pr.pkg.equals(a.pkg));
+                    if (match && it.backdrop != null && !it.backdrop.isEmpty()) mine.add(it);
+                }
+                if (!mine.isEmpty()) {
+                    Suggestions.Item it = mine.get((int) ((System.currentTimeMillis() / 3600000L) % mine.size()));
+                    out = bakeScrims(Suggestions.image(this, it.backdrop, "w1280", Math.min(1280, screenW)));
+                    final String sub = it.progress >= 0f ? "Continue watching" : "Trending";
+                    final StringBuilder meta = new StringBuilder(it.title == null ? "" : it.title);
+                    if (it.year != null && !it.year.isEmpty()) meta.append(" \u00b7 ").append(it.year);
+                    if (it.genres != null && !it.genres.isEmpty()) meta.append(" \u00b7 ").append(it.genres);
+                    handler.post(() -> {
+                        if (gen == appBackdropGen) {
+                            infoSubText = sub;
+                            infoMetaText = meta.toString();
+                            updateInfoPanel();
+                        }
+                    });
+                }
+            } catch (Throwable ignored) { }
+            if (out == null) {
+                Bitmap src = backdropSharp(a, 160, 90);
+                Bitmap blur = Ui.glassBackdrop(src, 160, 90);
+                out = blur != null ? blur : src;
+                if (!out.isMutable()) out = out.copy(Bitmap.Config.ARGB_8888, true);
+                new Canvas(out).drawColor(0x88000000);
+            }
+            final Bitmap fin = out;
+            handler.post(() -> {
+                if (gen != appBackdropGen) return;
+                fadeBackdrop(fin, a.key);
+                updateInfoPanel();
+            });
+        });
+    }
+
+    void fadeBackdrop(Bitmap bmp, String key) {
+        if (appBackdrop == null) return;
+        appBackdropKey = key;
+        if (bmp == null) {
+            appBackdropGen++;
+            appBackdrop.animate().alpha(0f).setDuration(220).start();
+            return;
+        }
+        Drawable old = appBackdrop.getDrawable();
+        BitmapDrawable nd = new BitmapDrawable(getResources(), bmp);
+        if (old != null && appBackdrop.getAlpha() > 0.05f) {
+            android.graphics.drawable.TransitionDrawable td =
+                    new android.graphics.drawable.TransitionDrawable(new Drawable[]{old, nd});
+            td.setCrossFadeEnabled(true);
+            appBackdrop.setImageDrawable(td);
+            td.startTransition(450);
+        } else {
+            appBackdrop.setImageDrawable(nd);
+        }
+        appBackdrop.animate().alpha(1f).setDuration(350).start();
+    }
+
     void onTileFocused(int index) {
         focusedIndex = index;
         int cols = Math.max(1, currentDockCols);
         setHeroShown(false);
+        if (index >= 0 && index < shown.size()) followBackdrop(shown.get(index));
         syncClassicTopShelfForIndex(index);
+        handler.removeCallbacks(infoUpdate);
+        handler.postDelayed(infoUpdate, 320);
         int row = index / cols;
         scrollToRow(row);
         handler.removeCallbacks(shelfUpdate);
@@ -3740,6 +3968,7 @@ public class MainActivity extends Activity {
         addResolved(pm, Intent.CATEGORY_LAUNCHER, pkgs, false);
         if (!pkgs.contains(TV_SETTINGS)) addSettingsEntry(pm);
         if (com.pandxsah.tvhome.present.Presenter.enabled(this)) addPresentEntry();
+        if (assistantTileOn(this)) addAssistantEntry();
         inputs = Inputs.list(this);
         if (Inputs.showCard(this) && (!inputs.isEmpty() || ControlPanelOverlay.hasCustomAction(this, ControlPanelOverlay.ACTION_INPUTS))) {
             addInputsEntry();
@@ -3849,6 +4078,35 @@ public class MainActivity extends Activity {
         all.put(e.key, e);
     }
 
+    static boolean assistantTileOn(Context c) {
+        return Profiles.scoped(c, "home_dashboard_prefs").getBoolean("assistant_tile", true);
+    }
+
+    /** Google Assistant tile: starts the system assistant (voice search). Hidden when the TV has none. */
+    void addAssistantEntry() {
+        Intent assist = new Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (getPackageManager().resolveActivity(assist, 0) == null) return;
+        AppEntry e = new AppEntry();
+        e.key = "tvhome_assistant";
+        e.pkg = getPackageName();
+        e.defaultLabel = I18n.s(this, "Assistant", "Asistan");
+        e.label = getCustomAppName(this, e.key, null, e.defaultLabel);
+        e.system = true;
+        e.color = 0xFF4285F4;
+        e.launch = assist;
+        int w = 360, h = 216;
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        p.setShader(new LinearGradient(0, 0, 0, h, 0xFF6E6E73, 0xFF2C2C2E, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, w, h, p);
+        Bitmap g = Glyphs.get("mic", (int) (h * 0.5f), Color.WHITE);
+        c.drawBitmap(g, (w - g.getWidth()) / 2f, (h - g.getHeight()) / 2f, null);
+        e.banner = new BitmapDrawable(getResources(), b);
+        e.icon = e.banner;
+        all.put(e.key, e);
+    }
+
     /** Presentation tile (shown while Presentation mode is on): tvOS-style card. */
     void addPresentEntry() {
         AppEntry e = new AppEntry();
@@ -3881,6 +4139,10 @@ public class MainActivity extends Activity {
             e.label = getCustomAppName(this, e.key, e.pkg, e.defaultLabel);
             e.banner = leanback ? ai.loadBanner(pm) : null;
             e.icon = ri.loadIcon(pm);
+            if (IconPacks.covers(this, cn)) {
+                e.icon = IconPacks.apply(this, cn, e.icon);
+                e.banner = null; // the chosen pack replaces the app's own banner
+            }
             e.color = tintFrom(e.icon);
             e.system = (ai.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
             Intent launch = new Intent(Intent.ACTION_MAIN)
@@ -4061,7 +4323,7 @@ public class MainActivity extends Activity {
         box.addView(in);
 
         String fallback = (a.defaultLabel != null && !a.defaultLabel.isEmpty()) ? a.defaultLabel : a.label;
-        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog.Builder b = new AlertDialog.Builder(this, R.style.TvHomeDialog)
                 .setTitle(I18n.s(this, "Rename App", "Uygulamayı Yeniden Adlandır"))
                 .setView(box)
                 .setPositiveButton(I18n.s(this, "Save", "Kaydet"), (d, w) -> {
@@ -4842,6 +5104,15 @@ public class MainActivity extends Activity {
      * date, weather, and greeting are showcased full-screen. Any key press restores the UI.
      */
     void enterAmbientShowcase() {
+        if (!lockScreenActive && resumed && getSharedPreferences("screensaver", MODE_PRIVATE)
+                .getBoolean("cinematic", false)) {
+            android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+            if (audio != null && audio.isMusicActive()) return;
+            handler.removeCallbacks(idleRunnable);
+            handler.removeCallbacks(lockIdleRunnable);
+            startActivity(new Intent(this, CinematicActivity.class));
+            return;
+        }
         ControlPanelOverlay.dismiss();
         closeProfilePicker();
         closeMenu();
@@ -5604,7 +5875,7 @@ public class MainActivity extends Activity {
                 items[i] = free.get(i) + "   " + Profiles.emojiName(free.get(i));
                 if (free.get(i).equals(prof.emoji)) cur = i;
             }
-            new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            new AlertDialog.Builder(this, R.style.TvHomeDialog)
                     .setTitle("Emoji")
                     .setSingleChoiceItems(items, cur, (d, w) -> {
                         prof.emoji = free.get(w);
@@ -5615,7 +5886,7 @@ public class MainActivity extends Activity {
                     }).show();
         });
         l.add(I18n.s(this, "Change Colour", "Rengi Değiştir"));
-        act.add(() -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        act.add(() -> new AlertDialog.Builder(this, R.style.TvHomeDialog)
                 .setTitle(I18n.s(this, "Colour", "Renk"))
                 .setSingleChoiceItems(Profiles.COLOR_NAMES, prof.color, (d, w) -> {
                     prof.color = w;
@@ -5628,7 +5899,7 @@ public class MainActivity extends Activity {
         if (Profiles.list(this).size() > 1) {
             del = l.size();
             l.add(I18n.s(this, "Delete", "Sil"));
-            act.add(() -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            act.add(() -> new AlertDialog.Builder(this, R.style.TvHomeDialog)
                     .setTitle(I18n.s(this, "Delete \u201C" + prof.name + "\u201D?", "\u201C" + prof.name + "\u201D silinsin mi?"))
                     .setMessage(I18n.s(this, "Its layout and Continue Watching list will be removed.", "Düzeni ve İzlemeye Devam Et listesi kaldırılacak."))
                     .setPositiveButton(I18n.s(this, "Delete", "Sil"), (d, w) -> {
@@ -5656,7 +5927,7 @@ public class MainActivity extends Activity {
         int pad = dp(14);
         box.setPadding(pad, pad / 2, pad, 0);
         box.addView(in);
-        AlertDialog dlg = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        AlertDialog dlg = new AlertDialog.Builder(this, R.style.TvHomeDialog)
                 .setTitle(title)
                 .setView(box)
                 .setPositiveButton(I18n.s(this, "Save", "Kaydet"), (d, w) -> {

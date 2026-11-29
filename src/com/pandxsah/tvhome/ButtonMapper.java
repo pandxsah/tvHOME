@@ -234,7 +234,6 @@ public final class ButtonMapper {
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
             case KeyEvent.KEYCODE_BACK:
             case KeyEvent.KEYCODE_ESCAPE:
-            case KeyEvent.KEYCODE_HOME:
             case KeyEvent.KEYCODE_POWER:
             case KeyEvent.KEYCODE_VOLUME_UP:
             case KeyEvent.KEYCODE_VOLUME_DOWN:
@@ -542,7 +541,8 @@ public final class ButtonMapper {
         }
 
         // Home button fix (off by default): intercept KEYCODE_HOME via Accessibility to launch TV Home
-        if (code == KeyEvent.KEYCODE_HOME) {
+        if (code == KeyEvent.KEYCODE_HOME && !hasAnyMapping(c, code)
+                && !(captureListener != null)) {
             if (isHomeFixEnabled(c)) {
                 if (action == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0) {
                     final Context appCtx = c.getApplicationContext();
@@ -685,12 +685,42 @@ public final class ButtonMapper {
     // ---------------------------------------------------------------- Shared UI Dialogs (Settings & Setup Assistant)
 
     private static AlertDialog.Builder themedDialog(Activity a, String title) {
-        return new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        return new AlertDialog.Builder(a, R.style.TvHomeDialog)
                 .setTitle(title);
     }
 
     /** Shows the "Press any button on your remote" capture dialog, then opens the 1x/2x/3x tap editor. */
+    /** Lists every remote button TV Home can remap and lets the user choose; "Detect" falls back to pressing one. */
     public static void showCaptureAndConfigureDialog(Activity a, Runnable onChanged) {
+        final int[] codes = {
+                KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST, KeyEvent.KEYCODE_SEARCH,
+                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_APP_SWITCH, KeyEvent.KEYCODE_TV_INPUT,
+                KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_CAPTIONS, KeyEvent.KEYCODE_BOOKMARK,
+                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_LAST_CHANNEL,
+                KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_PROG_BLUE,
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_STOP, KeyEvent.KEYCODE_MEDIA_REWIND,
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+                KeyEvent.KEYCODE_MEDIA_RECORD, KeyEvent.KEYCODE_DVR, KeyEvent.KEYCODE_NOTIFICATION, KeyEvent.KEYCODE_SLEEP};
+        String[] names = new String[codes.length + 1];
+        for (int i = 0; i < codes.length; i++) {
+            String n = codes[i] == KeyEvent.KEYCODE_HOME ? I18n.s(a, "Home", "Ana Ekran")
+                    : codes[i] == KeyEvent.KEYCODE_VOICE_ASSIST || codes[i] == KeyEvent.KEYCODE_ASSIST ? I18n.s(a, "Assistant / Mic", "Asistan / Mikrofon")
+                    : keyLabel(a, codes[i]);
+            if (codes[i] == KeyEvent.KEYCODE_ASSIST) n += " (alt)";
+            names[i] = n + (hasAnyMapping(a, codes[i]) ? "   \u2022 mapped" : "");
+        }
+        names[codes.length] = I18n.s(a, "Not listed? Press the button to detect it\u2026", "Listede yok mu? Algılamak için tuşa basın\u2026");
+        themedDialog(a, I18n.s(a, "Which button do you want to map?", "Hangi düğmeyi eşlemek istiyorsunuz?"))
+                .setItems(names, (d, which) -> {
+                    if (which == codes.length) { showDetectDialog(a, onChanged); return; }
+                    if (a instanceof SettingsActivity) ((SettingsActivity) a).openButtonKeySubMenu(codes[which]);
+                    else showConfigureKeyDialog(a, codes[which], onChanged);
+                })
+                .setNegativeButton(I18n.s(a, "Cancel", "İptal"), null)
+                .show();
+    }
+
+    private static void showDetectDialog(Activity a, Runnable onChanged) {
         final AlertDialog[] dlgRef = new AlertDialog[1];
         captureListener = keyCode -> a.runOnUiThread(() -> {
             captureListener = null;

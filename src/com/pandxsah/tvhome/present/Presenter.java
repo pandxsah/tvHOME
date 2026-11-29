@@ -11,6 +11,32 @@ import android.util.Log;
  * All user-facing options live in the launcher's Settings \u2192 Presentation.
  */
 public final class Presenter {
+    /** Local uploaded media only; opening a screensaver never starts the admin server. */
+    public static java.util.List<java.io.File> screensaverFiles(Context c) {
+        java.util.List<java.io.File> files = new java.util.ArrayList<>();
+        for (Model.Media media : repo(c).listMedia()) {
+            if (("image".equals(media.kind()) || "video".equals(media.kind())) && repo(c).file(media).isFile())
+                files.add(repo(c).file(media));
+        }
+        return files;
+    }
+    /** Adds a photo or video to the Presentation library (also used as screensaver content). Returns the media id. */
+    public static String addMedia(Context c, java.io.File src, String name, String mime) throws java.io.IOException {
+        return repo(c).saveUpload(src, name, mime).id;
+    }
+
+    /** {id, name, kind, sizeBytes} for every item in the library. */
+    public static java.util.List<String[]> mediaList(Context c) {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        for (Model.Media m : repo(c).listMedia())
+            out.add(new String[]{m.id, m.displayName, m.kind(), String.valueOf(m.sizeBytes)});
+        return out;
+    }
+
+    public static boolean deleteMedia(Context c, String id) {
+        return id != null && !id.isEmpty() && repo(c).deleteMedia(id);
+    }
+
     private Presenter() { }
 
     private static Repo repo;

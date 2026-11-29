@@ -2224,28 +2224,11 @@ final class SceneHome {
         card.addView(btnEdit);
         rows.add(btnEdit);
 
-        View btnCustomize = makeGearOptionRow(
-                "sliders",
-                I18n.s(host, "Customize home screen", "Ana ekranı özelleştir"),
-                I18n.s(host, "Apps on the dock, widgets, wallpaper and layout",
-                        "Dock uygulamaları, widget'lar, duvar kağıdı ve düzen"),
-                () -> {
-                    closeSheetImmediate();
-                    host.returningFromSettings = true;
-                    host.startActivity(new Intent(host, SettingsActivity.class)
-                            .putExtra("submenu", "customize_home"));
-                });
-        LinearLayout.LayoutParams cuslp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cuslp.topMargin = dp(2);
-        card.addView(btnCustomize, cuslp);
-        rows.add(btnCustomize);
-
         View btnHomeSettings = makeGearOptionRow(
                 "sliders",
-                I18n.s(host, "Home settings", "Ana ekran ayarları"),
-                I18n.s(host, "Language, weather, scenes, apps and people",
-                        "Dil, hava durumu, sahneler, uygulamalar ve kişiler"),
+                I18n.s(host, "Launcher settings", "Başlatıcı ayarları"),
+                I18n.s(host, "Look, widgets, apps, people and more",
+                        "Görünüm, widget'lar, uygulamalar, kişiler ve daha fazlası"),
                 () -> {
                     closeSheetImmediate();
                     host.returningFromSettings = true;
@@ -2271,6 +2254,22 @@ final class SceneHome {
         tvlp.topMargin = dp(2);
         card.addView(btnTvSettings, tvlp);
         rows.add(btnTvSettings);
+
+        View btnPerms = makeGearOptionRow(
+                "bolt",
+                I18n.s(host, "Home & permissions", "Ana ekran ve izinler"),
+                I18n.s(host, "Phone remote, sports, screensaver and permissions",
+                        "Telefon kumandası, spor, ekran koruyucu ve izinler"),
+                () -> {
+                    closeSheetImmediate();
+                    host.returningFromSettings = true;
+                    host.startActivity(new Intent(host, SettingsActivity.class).putExtra("page", "quick"));
+                });
+        LinearLayout.LayoutParams pmlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pmlp.topMargin = dp(2);
+        card.addView(btnPerms, pmlp);
+        rows.add(btnPerms);
 
         if (CustomMedia.isRedditWallpaperActiveOnCurrentLook(host)) {
             View btnNextWall = makeGearOptionRow(

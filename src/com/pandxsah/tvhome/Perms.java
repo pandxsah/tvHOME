@@ -240,7 +240,7 @@ final class Perms {
             I18n.s(a, "Open Android Default Home Settings", "Android Varsayılan Ana Ekran Ayarlarını Aç")
         };
 
-        new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new AlertDialog.Builder(a, R.style.TvHomeDialog)
                 .setTitle(I18n.s(a, "Set Default Home Launcher", "Varsayılan Ana Ekran Yap"))
                 .setItems(items, (d, which) -> {
                     switch (which) {
@@ -317,7 +317,7 @@ final class Perms {
 
     /** Only when the TV has no screen for it: explain plainly, with the command for whoever installs the TV. */
     private static void lastResort(Activity a, String what, String cmd) {
-        new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new AlertDialog.Builder(a, R.style.TvHomeDialog)
                 .setTitle(what)
                 .setMessage(I18n.s(a,
                         "This TV's settings have no switch for this permission. Whoever set up the TV can turn it on once from a computer on the same network:\n\n",

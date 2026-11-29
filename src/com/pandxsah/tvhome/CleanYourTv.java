@@ -189,7 +189,7 @@ public final class CleanYourTv {
     }
 
     private static AlertDialog.Builder dialog(Context c, String title) {
-        return new AlertDialog.Builder(c, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        return new AlertDialog.Builder(c, R.style.TvHomeDialog)
                 .setTitle(title);
     }
 

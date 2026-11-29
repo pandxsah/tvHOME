@@ -370,6 +370,10 @@ public final class HomeDashboard {
         List<String> ids = new ArrayList<String>();
         if (isWidgetWeatherEnabled(c)) ids.add("weather");
         if (isWidgetMediaEnabled(c)) ids.add("media");
+        if (SportsWidget.enabled(c)) ids.add("sports");
+        if (TrendingWidget.enabled(c)) ids.add("trending");
+        if (MediaServerWidget.enabled(c)) ids.add("mediaserver");
+        for (String[] x : ExtraWidgets.ALL) if (ExtraWidgets.enabled(c, x[0])) ids.add(x[0]);
         for (String[] cw : customWidgets(c)) ids.add("app:" + cw[0]);
         sortByWidgetOrder(c, ids);
         return ids;
@@ -421,6 +425,10 @@ public final class HomeDashboard {
         saveCustom(c, l);
     }
 
+
+    /** Ids and names of the cards from the most recent dashboard build, in the same order as its cards. */
+    static List<String> lastIds = new ArrayList<String>();
+    static List<String> lastNames = new ArrayList<String>();
 
     public static boolean isAnyEnabled(Context c) {
         return hasAnyWidgetEnabled(c);
@@ -921,7 +929,6 @@ public final class HomeDashboard {
     private static List<MatchItem> sMemMatches = new ArrayList<MatchItem>();
 
     public static List<MatchItem> getCachedMatches(Context c) {
-        if (!sMemMatches.isEmpty()) return new ArrayList<MatchItem>(sMemMatches);
         String raw = prefs(c).getString(KEY_FOOTBALL_CACHE_JSON, null);
         if (raw != null) {
             List<MatchItem> parsed = parseEspnEvents(c, raw, "");
@@ -937,8 +944,8 @@ public final class HomeDashboard {
         final SharedPreferences sp = prefs(c);
         long now = System.currentTimeMillis();
         long lastTs = sp.getLong(KEY_FOOTBALL_CACHE_TS, 0L);
-        if (!force && !sMemMatches.isEmpty() && (now - lastTs < 120_000L)) {
-            if (cb != null) cb.onResult(new ArrayList<MatchItem>(sMemMatches));
+        if (!force && (now - lastTs < 120_000L) && sp.contains(KEY_FOOTBALL_CACHE_JSON)) {
+            if (cb != null) cb.onResult(getCachedMatches(c));
             return;
         }
         EXEC.execute(new Runnable() {
@@ -949,12 +956,13 @@ public final class HomeDashboard {
                 try {
                     if ("all".equals(league)) {
                         String[] codes = { "uefa.champions", "eng.1", "esp.1", "tur.1", "ita.1", "ger.1" };
-                        String firstRaw = null;
+                        org.json.JSONArray mergedEvents = new org.json.JSONArray();
                         for (String code : codes) {
                             try {
                                 String url = "https://site.api.espn.com/apis/site/v2/sports/soccer/" + code + "/scoreboard";
                                 String json = httpGet(url);
-                                if (firstRaw == null) firstRaw = json;
+                                org.json.JSONArray events = new org.json.JSONObject(json).optJSONArray("events");
+                                if (events != null) for (int i = 0; i < events.length(); i++) mergedEvents.put(events.get(i));
                                 List<MatchItem> sub = parseEspnEvents(c, json, code);
                                 all.addAll(sub);
                             } catch (Throwable ignored) {}
@@ -963,11 +971,11 @@ public final class HomeDashboard {
                             String url = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard";
                             String json = httpGet(url);
                             all.addAll(parseEspnEvents(c, json, ""));
-                            firstRaw = json;
+                            mergedEvents = new org.json.JSONObject(json).optJSONArray("events");
                         }
-                        if (firstRaw != null) {
+                        if (mergedEvents != null && mergedEvents.length() > 0) {
                             sp.edit()
-                                    .putString(KEY_FOOTBALL_CACHE_JSON, firstRaw)
+                                    .putString(KEY_FOOTBALL_CACHE_JSON, new org.json.JSONObject().put("events", mergedEvents).toString())
                                     .putLong(KEY_FOOTBALL_CACHE_TS, System.currentTimeMillis())
                                     .apply();
                         }
@@ -1175,6 +1183,24 @@ public final class HomeDashboard {
             mediaShown = true;
         }
         MediaAuto.shown = mediaShown;
+        if (SportsWidget.enabled(host)) {
+            cards.add(SportsWidget.create(host));
+            ids.add("sports"); names.add("Sports");
+        }
+        if (TrendingWidget.enabled(host)) {
+            cards.add(TrendingWidget.create(host));
+            ids.add("trending"); names.add("Trending");
+        }
+        if (MediaServerWidget.enabled(host)) {
+            cards.add(MediaServerWidget.create(host));
+            ids.add("mediaserver"); names.add("Media server");
+        }
+        for (String[] x : ExtraWidgets.ALL) {
+            if (ExtraWidgets.enabled(host, x[0])) {
+                cards.add(ExtraWidgets.create(host, x[0]));
+                ids.add(x[0]); names.add(x[1]);
+            }
+        }
         for (String[] cw : customWidgets(host)) {
             cards.add(createAppWidgetCard(host, cw[0], cw[1]));
             ids.add("app:" + cw[0]); names.add(cw[1]);
@@ -1198,6 +1224,8 @@ public final class HomeDashboard {
                 ids.addAll(sorted);
             }
         }
+        lastIds = new ArrayList<String>(ids);
+        lastNames = new ArrayList<String>(names);
         if (outCards != null) {
             outCards.clear();
             outCards.addAll(cards);
@@ -1266,7 +1294,7 @@ public final class HomeDashboard {
     /** Hold OK on a widget: offer to remove it. */
     private static void confirmRemoveWidget(final MainActivity host, final String id, String name) {
         if (id.equals("media")) {
-            new android.app.AlertDialog.Builder(host, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            new android.app.AlertDialog.Builder(host, R.style.TvHomeDialog)
                     .setTitle(name)
                     .setItems(new String[]{"Previous track", "Next track", "Remove widget"},
                             new android.content.DialogInterface.OnClickListener() {
@@ -1284,7 +1312,7 @@ public final class HomeDashboard {
                     .show();
             return;
         }
-        new android.app.AlertDialog.Builder(host, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new android.app.AlertDialog.Builder(host, R.style.TvHomeDialog)
                 .setTitle(name)
                 .setMessage("Remove this widget from the home screen? You can add it back in Settings \u2192 Home screen widgets.")
                 .setPositiveButton("Remove", new android.content.DialogInterface.OnClickListener() {
@@ -1294,6 +1322,10 @@ public final class HomeDashboard {
                         else if (id.equals("football")) setWidgetFootballEnabled(host, false);
                         else if (id.equals("releases")) setWidgetReleasesEnabled(host, false);
                         else if (id.equals("weather")) setWidgetWeatherEnabled(host, false);
+                        else if (id.equals("sports")) SportsWidget.prefs(host).edit().putBoolean("sports_enabled", false).apply();
+                        else if (id.equals("trending")) TrendingWidget.prefs(host).edit().putBoolean("trending_enabled", false).apply();
+                        else if (id.equals("mediaserver")) MediaServerWidget.prefs(host).edit().putBoolean("mediaserver_enabled", false).apply();
+                        else if (ExtraWidgets.isExtra(id)) ExtraWidgets.setEnabled(host, id, false);
                         else if (id.startsWith("app:")) removeCustomWidget(host, id.substring(4));
                         afterWidgetRemoved(host);
                     }
@@ -1452,6 +1484,10 @@ public final class HomeDashboard {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         hlp.topMargin = dp(host, 3);
         col.addView(hint, hlp);
+        final TextView progress = new TextView(host);
+        progress.setTextColor(0xBBFFFFFF);
+        progress.setTextSize(9);
+        col.addView(progress);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         clp.leftMargin = dp(host, 10);
         row.addView(col, clp);
@@ -1492,6 +1528,23 @@ public final class HomeDashboard {
         final android.content.ComponentName listener = new android.content.ComponentName(host, MediaWatchService.class);
         final android.media.session.MediaController[] bound = new android.media.session.MediaController[1];
         final Runnable[] refresh = new Runnable[1];
+        final Runnable progressTick = new Runnable() {
+            @Override public void run() {
+                android.media.session.MediaController mc = bound[0];
+                android.media.session.PlaybackState state = mc == null ? null : mc.getPlaybackState();
+                android.media.MediaMetadata metadata = mc == null ? null : mc.getMetadata();
+                long duration = metadata == null ? 0 : metadata.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION);
+                if (state != null && duration > 0 && state.getPosition() >= 0) {
+                    long position = state.getPosition();
+                    if (state.getState() == android.media.session.PlaybackState.STATE_PLAYING && state.getLastPositionUpdateTime() > 0)
+                        position += (long) ((android.os.SystemClock.elapsedRealtime() - state.getLastPositionUpdateTime()) * state.getPlaybackSpeed());
+                    position = Math.max(0, Math.min(duration, position));
+                    progress.setText(String.format(java.util.Locale.ROOT, "%d:%02d / %d:%02d",
+                            position / 60000, position / 1000 % 60, duration / 60000, duration / 1000 % 60));
+                } else progress.setText(state != null ? "Live or duration unavailable" : "");
+                if (card.isAttachedToWindow()) card.postDelayed(this, 1000);
+            }
+        };
 
         final android.media.session.MediaController.Callback cb = new android.media.session.MediaController.Callback() {
             @Override
@@ -1537,6 +1590,10 @@ public final class HomeDashboard {
                     }
                 }
                 MediaCard.current = pick;
+                android.media.session.PlaybackState actionsState = pick == null ? null : pick.getPlaybackState();
+                long actions = actionsState == null ? 0 : actionsState.getActions();
+                prevIcon.setAlpha((actions & android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0 ? 1f : .3f);
+                nextIcon.setAlpha((actions & android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT) != 0 ? 1f : .3f);
 
                 String pkg;
                 if (pick != null) {
@@ -1603,10 +1660,13 @@ public final class HomeDashboard {
                 } catch (Throwable ignored) {
                 }
                 refresh[0].run();
+                card.removeCallbacks(progressTick);
+                progressTick.run();
             }
 
             @Override
             public void onViewDetachedFromWindow(View v) {
+                card.removeCallbacks(progressTick);
                 try {
                     msm.removeOnActiveSessionsChangedListener(sessions);
                 } catch (Throwable ignored) {
@@ -1628,18 +1688,20 @@ public final class HomeDashboard {
             public void onClick(View v) {
                 android.media.session.MediaController mc = MediaCard.current;
                 if (mc != null && nav.sel == 0) {
-                    mc.getTransportControls().skipToPrevious();
+                    if (supports(mc, android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS)) mc.getTransportControls().skipToPrevious();
                     return;
                 }
                 if (mc != null && nav.sel == 2) {
-                    mc.getTransportControls().skipToNext();
+                    if (supports(mc, android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)) mc.getTransportControls().skipToNext();
                     return;
                 }
                 if (mc != null) {
                     android.media.session.PlaybackState st = mc.getPlaybackState();
                     boolean playing = st != null && st.getState() == android.media.session.PlaybackState.STATE_PLAYING;
-                    if (playing) mc.getTransportControls().pause();
-                    else mc.getTransportControls().play();
+                    if (playing && supports(mc, android.media.session.PlaybackState.ACTION_PAUSE
+                            | android.media.session.PlaybackState.ACTION_PLAY_PAUSE)) mc.getTransportControls().pause();
+                    else if (!playing && supports(mc, android.media.session.PlaybackState.ACTION_PLAY
+                            | android.media.session.PlaybackState.ACTION_PLAY_PAUSE)) mc.getTransportControls().play();
                     return;
                 }
                 String pkg = sp.getString("pkg", "");
@@ -1650,6 +1712,11 @@ public final class HomeDashboard {
             }
         });
         return card;
+    }
+
+    private static boolean supports(android.media.session.MediaController mc, long action) {
+        android.media.session.PlaybackState state = mc.getPlaybackState();
+        return state != null && (state.getActions() & action) != 0;
     }
 
     /** Custom widget: app icon + name, opens the app. */

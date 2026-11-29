@@ -69,7 +69,8 @@ public final class CustomMedia {
     public static final String BING_SOURCE = "@bing";
     public static final String[] DEFAULT_REDDIT_SUBS = {
         BING_SOURCE, "wallpapers", "EarthPorn", "CityPorn", "SkyPorn",
-        "amoledbackgrounds", "MinimalWallpaper", "SpacePorn", "ArchitecturePorn"
+        "amoledbackgrounds", "MinimalWallpaper", "SpacePorn", "ArchitecturePorn",
+        "wallpaper", "WidescreenWallpaper", "ImaginaryLandscapes", "ExposurePorn", "WaterPorn", "LakePorn"
     };
 
     public static String sourceLabel(String sub) {
@@ -126,7 +127,20 @@ public final class CustomMedia {
     private CustomMedia() { }
 
     private static SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        return Profiles.scoped(c, PREF_NAME);
+    }
+
+    static void profileChanged() {
+        cachedSceneWalls.clear(); cachedSceneWallTs.clear();
+        cachedClassicWalls.clear(); cachedClassicWallTsMap.clear();
+        cachedClassicWall = null; cachedClassicWallTs = -1;
+        cachedLockWall = null; cachedLockWallTs = -1;
+        redditBmpMap.clear(); folderPathCacheMap.clear(); folderCurrentBmpMap.clear();
+    }
+
+    private static String wallpaperName(Context c, String name) {
+        String id = Profiles.currentId(c);
+        return "p1".equals(id) ? name : id + "_" + name;
     }
 
     // ---------------------------------------------------------------- Custom App Icons
@@ -490,7 +504,7 @@ public final class CustomMedia {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         actLp.topMargin = Math.round(16 * u);
 
-        final AlertDialog dlg = new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        final AlertDialog dlg = new AlertDialog.Builder(activity, R.style.TvHomeDialog)
                 .setView(root)
                 .create();
 
@@ -759,7 +773,7 @@ public final class CustomMedia {
         if (SCOPE_SCENE.equals(scope)) {
             return Scenes.isCustomWallpaperSelected(c) || Scenes.isFolderShuffleSelected(c);
         } else if (SCOPE_CLASSIC.equals(scope)) {
-            int cw = c.getSharedPreferences("classic_prefs", Context.MODE_PRIVATE).getInt("classic_wall", 0);
+            int cw = Profiles.scoped(c, "classic_prefs").getInt("classic_wall", 0);
             return cw == -1 || cw == -2;
         }
         return false;
@@ -785,7 +799,7 @@ public final class CustomMedia {
                 Scenes.setSelected(c, 0);
             }
         } else if (SCOPE_CLASSIC.equals(scope)) {
-            SharedPreferences cp = c.getSharedPreferences("classic_prefs", Context.MODE_PRIVATE);
+            SharedPreferences cp = Profiles.scoped(c, "classic_prefs");
             if (enabled) {
                 int sub = getCustomWallpaperSubMode(c, scope);
                 if (sub == CUSTOM_MODE_FOLDER_SHUFFLE) {
@@ -813,7 +827,7 @@ public final class CustomMedia {
             return CUSTOM_MODE_FOLDER_SHUFFLE;
         }
         if (SCOPE_CLASSIC.equals(scope)) {
-            int cw = c.getSharedPreferences("classic_prefs", Context.MODE_PRIVATE).getInt("classic_wall", 0);
+            int cw = Profiles.scoped(c, "classic_prefs").getInt("classic_wall", 0);
             if (cw == -2) return CUSTOM_MODE_FOLDER_SHUFFLE;
             if (cw == -3) return CUSTOM_MODE_REDDIT;
         }
@@ -874,7 +888,7 @@ public final class CustomMedia {
     private static File sceneWallFile(Context c, int slot) {
         int s = Math.max(1, slot);
         String name = (s == 1) ? "custom_scene_wallpaper.jpg" : ("custom_scene_wallpaper_" + s + ".jpg");
-        return new File(c.getFilesDir(), name);
+        return new File(c.getFilesDir(), wallpaperName(c, name));
     }
 
     private static String sceneWallTsKey(int slot) {
@@ -889,7 +903,7 @@ public final class CustomMedia {
     private static File classicWallFile(Context c, int slot) {
         int s = Math.max(1, slot);
         String name = (s == 1) ? "custom_classic_wallpaper.jpg" : ("custom_classic_wallpaper_" + s + ".jpg");
-        return new File(c.getFilesDir(), name);
+        return new File(c.getFilesDir(), wallpaperName(c, name));
     }
 
     private static String classicWallTsKey(int slot) {
@@ -1117,7 +1131,7 @@ public final class CustomMedia {
     private static File lockWallFile(Context c) {
         File dir = new File(c.getFilesDir(), "custom_wallpapers");
         if (!dir.exists()) dir.mkdirs();
-        return new File(dir, "lock_wallpaper.jpg");
+        return new File(dir, wallpaperName(c, "lock_wallpaper.jpg"));
     }
 
     public static boolean hasCustomLockWallpaper(Context c) {
@@ -1462,7 +1476,7 @@ public final class CustomMedia {
     private static File redditCacheFile(Context c, String scope) {
         File dir = new File(c.getFilesDir(), "reddit_wallpapers");
         if (!dir.exists()) dir.mkdirs();
-        return new File(dir, "reddit_wall_" + scope + ".jpg");
+        return new File(dir, wallpaperName(c, "reddit_wall_" + scope + ".jpg"));
     }
 
     private static final java.util.Map<String, List<Runnable>> redditCallbacksMap = new java.util.HashMap<>();
@@ -2256,7 +2270,7 @@ public final class CustomMedia {
                 ? title + " (" + (allowIco ? "JPG, PNG, ICO" : "JPG, PNG") + ")"
                 : currentDir.getAbsolutePath();
 
-        new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new AlertDialog.Builder(activity, R.style.TvHomeDialog)
                 .setTitle(dlgTitle)
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     if (which >= 0 && which < actions.size()) {
@@ -2376,7 +2390,7 @@ public final class CustomMedia {
                 ? title
                 : currentDir.getAbsolutePath();
 
-        new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new AlertDialog.Builder(activity, R.style.TvHomeDialog)
                 .setTitle(dlgTitle)
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     if (which >= 0 && which < actions.size()) {
@@ -2484,7 +2498,7 @@ public final class CustomMedia {
                 if (activity.isFinishing()) return;
                 if (onDone != null) onDone.run();
                 if (success) {
-                    new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    new AlertDialog.Builder(activity, R.style.TvHomeDialog)
                             .setTitle(I18n.s(activity, "Settings Backed Up", "Ayarlar Yedeklendi"))
                             .setMessage(I18n.s(activity,
                                     "Your current TV Home settings have been saved to:\n\n" + finalPath,
@@ -2492,7 +2506,7 @@ public final class CustomMedia {
                             .setPositiveButton(I18n.s(activity, "OK", "Tamam"), null)
                             .show();
                 } else {
-                    new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    new AlertDialog.Builder(activity, R.style.TvHomeDialog)
                             .setTitle(I18n.s(activity, "Backup Failed", "Yedekleme Başarısız"))
                             .setMessage(I18n.s(activity,
                                     "Could not write to Download/" + SETTINGS_BACKUP_FILENAME
@@ -2622,7 +2636,7 @@ public final class CustomMedia {
                 ? I18n.s(activity, "Choose Folder to Restore Settings", "Ayarların Geri Yükleneceği Klasörü Seçin")
                 : currentDir.getAbsolutePath();
 
-        new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new AlertDialog.Builder(activity, R.style.TvHomeDialog)
                 .setTitle(dlgTitle)
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     if (which >= 0 && which < actions.size()) {
@@ -2654,7 +2668,7 @@ public final class CustomMedia {
                 if (activity.isFinishing()) return;
                 if (success) {
                     if (onRestored != null) onRestored.run();
-                    new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    new AlertDialog.Builder(activity, R.style.TvHomeDialog)
                             .setTitle(I18n.s(activity, "Settings Restored", "Ayarlar Geri Yüklendi"))
                             .setMessage(I18n.s(activity,
                                     "Settings were successfully restored from:\n" + file.getAbsolutePath()
@@ -2665,7 +2679,7 @@ public final class CustomMedia {
                             .setOnCancelListener(d -> activity.recreate())
                             .show();
                 } else {
-                    new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    new AlertDialog.Builder(activity, R.style.TvHomeDialog)
                             .setTitle(I18n.s(activity, "Restore Failed", "Geri Yükleme Başarısız"))
                             .setMessage(I18n.s(activity,
                                     "Could not restore settings from:\n" + file.getAbsolutePath()

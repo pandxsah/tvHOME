@@ -305,6 +305,8 @@ public class PowerService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         instance = this;
+        try { PhoneRemote.ensure(getApplicationContext()); } catch (Exception ignored) { }
+        try { Dimmer.restore(getApplicationContext()); } catch (Exception ignored) { }
         serviceConnectedElapsedMs = SystemClock.elapsedRealtime();
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         try {
@@ -984,6 +986,137 @@ public class PowerService extends AccessibilityService {
     static boolean sleep() {
         PowerService s = instance;
         return s != null && Build.VERSION.SDK_INT >= 28 && s.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+    }
+
+    /** Focused text field state for the phone remote: {editable, password, text}. */
+    /** The focused text field, else the accessibility-focused one, else the first editable on screen. Caller recycles. */
+    private static android.view.accessibility.AccessibilityNodeInfo findEditable(android.view.accessibility.AccessibilityNodeInfo root) {
+        android.view.accessibility.AccessibilityNodeInfo n = root.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT);
+        if (n != null && n.isEditable()) return n;
+        n = root.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_ACCESSIBILITY);
+        if (n != null && n.isEditable()) return n;
+        java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
+        q.add(root);
+        android.view.accessibility.AccessibilityNodeInfo first = null;
+        int seen = 0;
+        while (!q.isEmpty() && seen++ < 600) {
+            android.view.accessibility.AccessibilityNodeInfo c = q.poll();
+            if (c == null) continue;
+            if (c.isEditable() && c.isVisibleToUser()) { if (c.isFocused()) return c; if (first == null) first = c; }
+            for (int i = 0; i < c.getChildCount(); i++) { android.view.accessibility.AccessibilityNodeInfo ch = c.getChild(i); if (ch != null) q.add(ch); }
+        }
+        return first;
+    }
+
+    /** Clicks the deepest clickable node under (x,y) without touch injection. Returns true if handled. */
+    static boolean clickAt(float x, float y, boolean longPress) {
+        PowerService svc = instance;
+        if (svc == null) return false;
+        try {
+            android.view.accessibility.AccessibilityNodeInfo root = svc.getRootInActiveWindow();
+            if (root == null) return false;
+            android.view.accessibility.AccessibilityNodeInfo best = null; int bestArea = Integer.MAX_VALUE;
+            java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo> q = new java.util.ArrayDeque<>();
+            q.add(root); int seen = 0; android.graphics.Rect r = new android.graphics.Rect();
+            while (!q.isEmpty() && seen++ < 1500) {
+                android.view.accessibility.AccessibilityNodeInfo c = q.poll();
+                c.getBoundsInScreen(r);
+                if (!r.contains((int) x, (int) y) || !c.isVisibleToUser()) continue;
+                boolean ok = longPress ? c.isLongClickable() : c.isClickable();
+                if (ok && r.width() * r.height() < bestArea) { best = c; bestArea = r.width() * r.height(); }
+                for (int i = 0; i < c.getChildCount(); i++) { android.view.accessibility.AccessibilityNodeInfo ch = c.getChild(i); if (ch != null) q.add(ch); }
+            }
+            if (best == null) return false;
+            return best.performAction(longPress ? android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK
+                    : android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);
+        } catch (Exception e) { return false; }
+    }
+
+    static Object[] inputState() {
+        PowerService svc = instance;
+        if (svc == null) return new Object[]{false, false, ""};
+        android.view.accessibility.AccessibilityNodeInfo root = null, node = null;
+        try {
+            root = svc.getRootInActiveWindow();
+            if (root == null) return new Object[]{false, false, ""};
+            node = findEditable(root);
+            if (node == null) return new Object[]{false, false, ""};
+            boolean pw = node.isPassword();
+            CharSequence t = node.getText();
+            return new Object[]{true, pw, pw || t == null ? "" : t.toString()};
+        } catch (Exception e) {
+            return new Object[]{false, false, ""};
+        } finally {
+            if (node != null) node.recycle();
+            if (root != null) root.recycle();
+        }
+    }
+
+    /** Replaces the text of the focused field. Returns an error message or null. */
+    static String setFocusedText(String text) {
+        PowerService svc = instance;
+        if (svc == null) return "Turn on the TV Home accessibility service to type";
+        android.view.accessibility.AccessibilityNodeInfo root = null, node = null;
+        try {
+            root = svc.getRootInActiveWindow();
+            if (root != null) node = findEditable(root);
+            if (node == null) return "Open a search or text field on the TV first";
+            android.os.Bundle args = new android.os.Bundle();
+            args.putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+            return node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                    ? null : "This app does not accept typed text";
+        } catch (Exception e) {
+            return "Typing failed on this TV";
+        } finally {
+            if (node != null) node.recycle();
+            if (root != null) root.recycle();
+        }
+    }
+
+    /** Presses the keyboard's action key (search/enter/done) in the focused field. */
+    static String imeEnter() {
+        PowerService svc = instance;
+        if (svc == null) return "Turn on the TV Home accessibility service to type";
+        android.view.accessibility.AccessibilityNodeInfo root = null, node = null;
+        try {
+            root = svc.getRootInActiveWindow();
+            if (root != null) node = findEditable(root);
+            if (node == null) return "Open a search or text field on the TV first";
+            if (android.os.Build.VERSION.SDK_INT >= 30
+                    && node.performAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId()))
+                return null;
+            return "This app did not accept Enter. Press OK on the remote";
+        } catch (Exception e) {
+            return "Enter failed on this TV";
+        } finally {
+            if (node != null) node.recycle();
+            if (root != null) root.recycle();
+        }
+    }
+
+    static boolean canGesture() {
+        PowerService svc = instance;
+        try {
+            return svc != null && svc.getServiceInfo() != null
+                    && (svc.getServiceInfo().getCapabilities() & android.accessibilityservice.AccessibilityServiceInfo.CAPABILITY_CAN_PERFORM_GESTURES) != 0;
+        } catch (Exception e) { return false; }
+    }
+
+    /** Taps or swipes at screen coordinates. Needs canPerformGestures (re-enable the service once after updating). */
+    static String gesture(float x, float y, float dx, float dy, long durationMs) {
+        PowerService svc = instance;
+        if (svc == null) return "Turn on the TV Home accessibility service";
+        try {
+            android.graphics.Path path = new android.graphics.Path();
+            path.moveTo(x, y);
+            if (dx != 0 || dy != 0) path.lineTo(x + dx, y + dy);
+            android.accessibilityservice.GestureDescription.Builder b = new android.accessibilityservice.GestureDescription.Builder();
+            b.addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, Math.max(1, durationMs)));
+            return svc.dispatchGesture(b.build(), null, null) ? null
+                    : "Gestures are off. Turn the TV Home accessibility service off and on once";
+        } catch (Exception e) {
+            return "Gestures are unavailable on this TV";
+        }
     }
 
     static boolean sendGlobalAction(int action) {

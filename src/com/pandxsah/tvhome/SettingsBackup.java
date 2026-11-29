@@ -48,7 +48,7 @@ final class SettingsBackup {
             "cleanyourtv", "cleanyourtv_prefs", "custom_media", "screensaver"));
 
     /** Per-profile files: home_p2, home_dashboard_prefs_p2, ... */
-    private static final Pattern ALLOW_PATTERN = Pattern.compile("^(home|home_dashboard_prefs|media_widget_last|settings)_p[0-9]{1,3}$");
+    private static final Pattern ALLOW_PATTERN = Pattern.compile("^(home|home_dashboard_prefs|media_widget_last|settings|custom_media|classic_prefs)_p[0-9]{1,3}$");
 
     /** Never exported, never restored, even if named in a file. */
     private static final Set<String> DENY = new LinkedHashSet<>(java.util.Arrays.asList(
@@ -156,7 +156,7 @@ final class SettingsBackup {
     /** Parses and validates a backup. Throws with a human-readable reason; never writes anything. */
     static Plan validate(String text) throws Exception {
         if (text == null || text.trim().isEmpty()) throw new Exception("The backup file is empty.");
-        if (text.length() > MAX_BYTES) throw new Exception("The backup file is too large.");
+        if (text.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) throw new Exception("The backup file is too large.");
         JSONObject root;
         try {
             root = new JSONObject(text);
@@ -171,7 +171,7 @@ final class SettingsBackup {
         }
         JSONObject prefs = root.optJSONObject("prefs");
         if (prefs == null) throw new Exception("The backup has no settings.");
-        if (version >= 2 && root.has("checksum")) {
+        if (version >= 2) {
             if (!sha256(prefs.toString()).equals(root.optString("checksum"))) {
                 throw new Exception("The backup is damaged (checksum mismatch).");
             }
@@ -214,21 +214,37 @@ final class SettingsBackup {
             if (!(item.opt("v") instanceof Boolean)) throw new Exception("Setting \"" + where + "\" has a bad value.");
             return item.getBoolean("v");
         } else if ("int".equals(t)) {
-            return item.getInt("v");
+            Object v = item.opt("v");
+            if (!(v instanceof Integer) && !(v instanceof Long)) throw new Exception("Invalid integer: " + where);
+            long n = ((Number) v).longValue();
+            if (n < Integer.MIN_VALUE || n > Integer.MAX_VALUE) throw new Exception("Integer out of range: " + where);
+            return (int) n;
         } else if ("long".equals(t)) {
-            return item.getLong("v");
+            Object v = item.opt("v");
+            if (!(v instanceof Integer) && !(v instanceof Long)) throw new Exception("Invalid number: " + where);
+            return ((Number) v).longValue();
         } else if ("float".equals(t)) {
-            return (float) item.getDouble("v");
+            if (!(item.opt("v") instanceof Number)) throw new Exception("Invalid number: " + where);
+            float n = (float) item.getDouble("v");
+            if (Float.isInfinite(n) || Float.isNaN(n)) throw new Exception("Number out of range: " + where);
+            return n;
         } else if ("string".equals(t)) {
-            String s = item.optString("v", "");
+            if (!(item.opt("v") instanceof String)) throw new Exception("Invalid text: " + where);
+            String s = item.getString("v");
             if (s.length() > MAX_STRING) throw new Exception("Setting \"" + where + "\" is too long.");
             return s;
         } else if ("set".equals(t)) {
             JSONArray arr = item.optJSONArray("v");
             Set<String> set = new LinkedHashSet<>();
+            if (arr == null) throw new Exception("Invalid list: " + where);
             if (arr != null) {
                 if (arr.length() > MAX_ENTRIES_PER_FILE) throw new Exception("Setting \"" + where + "\" is too large.");
-                for (int i = 0; i < arr.length(); i++) set.add(arr.optString(i, ""));
+                for (int i = 0; i < arr.length(); i++) {
+                    Object v = arr.get(i);
+                    if (!(v instanceof String) || ((String) v).length() > MAX_STRING)
+                        throw new Exception("Invalid list item: " + where);
+                    set.add((String) v);
+                }
             }
             return set;
         }
@@ -237,7 +253,8 @@ final class SettingsBackup {
 
     /** Validates, snapshots current settings, applies, and rolls back on failure. */
     @SuppressWarnings("unchecked")
-    static boolean restore(Context c, String text) throws Exception {
+    static synchronized boolean restore(Context c, String text) throws Exception {
+        recoverPending(c);
         Plan plan = validate(text);
         // Snapshot of exactly the files this restore will touch, taken before any write.
         JSONObject snap = new JSONObject();
@@ -245,6 +262,15 @@ final class SettingsBackup {
             snap.put(name, exportFile(c.getSharedPreferences(name, Context.MODE_PRIVATE)));
         }
         writeSnapshot(c, snap);
+        android.util.AtomicFile journal = journal(c);
+        FileOutputStream journalOut = journal.startWrite();
+        try {
+            journalOut.write(snap.toString().getBytes(StandardCharsets.UTF_8));
+            journal.finishWrite(journalOut);
+        } catch (Exception e) {
+            journal.failWrite(journalOut);
+            throw new Exception("Could not save restore recovery data. No settings were changed.", e);
+        }
         List<String> done = new ArrayList<>();
         try {
             for (Map.Entry<String, Map<String, Object>> f : plan.files.entrySet()) {
@@ -255,13 +281,16 @@ final class SettingsBackup {
                     if (keyAllowed(existing)) ed.remove(existing);
                 }
                 for (Map.Entry<String, Object> e : f.getValue().entrySet()) put(ed, e.getKey(), e.getValue());
-                if (!ed.commit()) throw new Exception("Could not write settings file \"" + f.getKey() + "\".");
                 done.add(f.getKey());
+                if (!ed.commit()) throw new Exception("Could not write settings file \"" + f.getKey() + "\".");
             }
         } catch (Exception failure) {
-            rollback(c, done, snap);
-            throw new Exception("Restore failed and your previous settings were put back. " + failure.getMessage());
+            boolean recovered = rollback(c, new ArrayList<>(plan.files.keySet()), snap);
+            if (recovered) journal.delete();
+            throw new Exception(recovered ? "Restore failed. Your previous settings were recovered."
+                    : "Restore failed. Recovery will be retried when TV Home starts.", failure);
         }
+        journal.delete();
         lastSummary = plan.files.size() + " settings files restored"
                 + (plan.skippedFiles.isEmpty() && plan.skippedKeys == 0 ? "" : "; skipped "
                 + (plan.skippedFiles.size() + plan.skippedKeys) + " protected or unknown items");
@@ -280,7 +309,8 @@ final class SettingsBackup {
         else if (v instanceof Set) ed.putStringSet(k, (Set<String>) v);
     }
 
-    private static void rollback(Context c, List<String> done, JSONObject snap) {
+    private static boolean rollback(Context c, List<String> done, JSONObject snap) {
+        boolean ok = true;
         for (String name : done) {
             try {
                 JSONObject entries = snap.optJSONObject(name);
@@ -294,11 +324,49 @@ final class SettingsBackup {
                         put(ed, k, parseValue(name, k, entries.getJSONObject(k)));
                     }
                 }
-                ed.commit();
+                if (!ed.commit()) ok = false;
             } catch (Exception ignored) {
-                // best effort
+                ok = false;
             }
         }
+        return ok;
+    }
+
+    private static android.util.AtomicFile journal(Context c) {
+        return new android.util.AtomicFile(new File(c.getFilesDir(), "restore-pending.json"));
+    }
+
+    static synchronized void beginHomeEdit(Context c, String homeFile, String widgetsFile) throws Exception {
+        recoverPending(c);
+        JSONObject snap = new JSONObject();
+        for (String name : new String[]{homeFile, widgetsFile}) {
+            if (!fileAllowed(name)) throw new Exception("Invalid profile settings file");
+            snap.put(name, exportFile(c.getSharedPreferences(name, 0)));
+        }
+        android.util.AtomicFile journal = journal(c);
+        FileOutputStream out = journal.startWrite();
+        try { out.write(snap.toString().getBytes(StandardCharsets.UTF_8)); journal.finishWrite(out); }
+        catch (Exception e) { journal.failWrite(out); throw e; }
+    }
+
+    static synchronized void finishHomeEdit(Context c, boolean success) throws Exception {
+        if (success) journal(c).delete(); else recoverPending(c);
+    }
+
+    /** Durable undo journal: a killed process must never leave a half-restored profile. */
+    static synchronized void recoverPending(Context c) throws Exception {
+        android.util.AtomicFile journal = journal(c);
+        if (!journal.getBaseFile().exists() && !new File(journal.getBaseFile() + ".bak").exists()) return;
+        JSONObject snap = new JSONObject(new String(journal.readFully(), StandardCharsets.UTF_8));
+        List<String> names = new ArrayList<>();
+        Iterator<String> it = snap.keys();
+        while (it.hasNext()) {
+            String name = it.next();
+            if (!fileAllowed(name)) throw new Exception("Invalid recovery settings file");
+            names.add(name);
+        }
+        if (!rollback(c, names, snap)) throw new Exception("Settings recovery could not finish");
+        journal.delete();
     }
 
     private static void writeSnapshot(Context c, JSONObject snap) {

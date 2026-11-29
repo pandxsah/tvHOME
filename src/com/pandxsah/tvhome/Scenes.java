@@ -60,7 +60,10 @@ public final class Scenes {
     public static final String CLOCK_STYLE_TALL = "tall";
     public static final String[] CLOCK_STYLES = {CLOCK_STYLE_DUO, CLOCK_STYLE_ROUNDED, CLOCK_STYLE_TALL};
 
-    public static final int[] STAY_OPTIONS = {10, 15, 20, 30, 45, 60, 120};
+    public static final int[] STAY_OPTIONS = {10, 15, 20, 30, 45, 60, 120, 300, 600, 900};
+    public static String stayLabel(int secs) {
+        return secs >= 60 ? (secs / 60) + " min" : secs + " sec";
+    }
     public static final int[] LOCK_IDLE_OPTIONS = {0, 2, 5, 10, 15, 30, 60};
 
     public static final class Spec {
@@ -808,6 +811,11 @@ public final class Scenes {
         }
         int s = p.getInt("scene_seconds", 60);
         return s >= 5 ? s : 60;
+    }
+
+    public static boolean setStaySeconds(Context c, int secs) {
+        for (int o : STAY_OPTIONS) if (o == secs) { prefs(c).edit().putInt("scene_seconds", secs).apply(); return true; }
+        return false;
     }
 
     public static int cycleStaySeconds(Context c) {

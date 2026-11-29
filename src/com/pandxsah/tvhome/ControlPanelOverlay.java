@@ -454,6 +454,7 @@ public final class ControlPanelOverlay {
             final Status status;
             final View.OnClickListener click;
             final boolean isMemory;
+            String key = "";
 
             CapsuleSpec(String glyph, String title, Status status, View.OnClickListener click, boolean isMemory) {
                 this.glyph = glyph;
@@ -465,16 +466,32 @@ public final class ControlPanelOverlay {
         }
 
         List<CapsuleSpec> capsules = new ArrayList<>();
+        if (isItemEnabled(c, ITEM_PROFILES)) {
+            capsules.add(new CapsuleSpec("remote", "Profiles", () -> Profiles.current(c).name, v -> {
+                dismissAll(c);
+                c.startActivity(new Intent(c, MainActivity.class).putExtra("pick_profile", true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            }, false));
+            capsules.get(capsules.size() - 1).key = ITEM_PROFILES;
+        }
         if (isItemEnabled(c, ITEM_WIFI)) {
             capsules.add(new CapsuleSpec("wifi", "Wi-Fi", () -> wifiState(c), v -> {
                 dismissAll(c);
-                openWifiSettings(c);
+                ConnectivityPicker.showWifi(c);
             }, false));
+            capsules.get(capsules.size() - 1).key = ITEM_WIFI;
         }
         if (isItemEnabled(c, ITEM_BLUETOOTH)) {
             capsules.add(new CapsuleSpec("bluetooth", "Bluetooth", () -> bluetoothState(c), v -> {
                 dismissAll(c);
-                openBluetoothSettings(c);
+                ConnectivityPicker.showBluetooth(c);
+            }, false));
+            capsules.get(capsules.size() - 1).key = ITEM_BLUETOOTH;
+        }
+        if (HomeAssistant.enabled(c)) {
+            capsules.add(new CapsuleSpec("house", "Home", () -> "Home Assistant", v -> {
+                dismissAll(c);
+                ConnectivityPicker.showHomeAssistant(c);
             }, false));
         }
         if (isItemEnabled(c, ITEM_MEMORY)) {
@@ -482,20 +499,24 @@ public final class ControlPanelOverlay {
                 dismissAll(c);
                 RecentAppsOverlay.show(c);
             }, true));
+            capsules.get(capsules.size() - 1).key = ITEM_MEMORY;
         }
         if (isItemEnabled(c, ITEM_DND)) {
             capsules.add(new CapsuleSpec("moon", I18n.s(c, "Do Not Disturb", "Rahatsız Etmeyin"),
                     () -> dndState(c), v -> toggleDnd(c), false));
+            capsules.get(capsules.size() - 1).key = ITEM_DND;
         }
         if (isItemEnabled(c, ITEM_AUDIO)) {
             capsules.add(new CapsuleSpec("audio", I18n.s(c, "Audio", "Ses"), () -> audioState(c), v -> {
                 dismissAll(c);
                 openSoundSettings(c);
             }, false));
+            capsules.get(capsules.size() - 1).key = ITEM_AUDIO;
         }
         if (isItemEnabled(c, ITEM_TIMER)) {
             capsules.add(new CapsuleSpec("timer", I18n.s(c, "Sleep Timer", "Uyku Zamanlayıcısı"),
-                    () -> timerState(c), v -> cycleSleepTimer(c), false));
+                    () -> timerState(c), v -> chooseSleepTimer(c), false));
+            capsules.get(capsules.size() - 1).key = ITEM_TIMER;
         }
         if (isItemEnabled(c, ITEM_AMBIENT)) {
             boolean lockMode = isAmbientLockScreenMode(c);
@@ -506,6 +527,7 @@ public final class ControlPanelOverlay {
                         dismissAll(c);
                         startAmbientMode(c);
                     }, false));
+            capsules.get(capsules.size() - 1).key = ITEM_AMBIENT;
         }
         if (isItemEnabled(c, ITEM_POWER)) {
             capsules.add(new CapsuleSpec("power", I18n.s(c, "Power Off", "Kapat"),
@@ -514,6 +536,15 @@ public final class ControlPanelOverlay {
                         dismissAll(c);
                         SleepReceiver.sleepNow(c);
                     }, false));
+            capsules.get(capsules.size() - 1).key = ITEM_POWER;
+        }
+
+        {
+            final List<String> order = itemOrder(c);
+            java.util.Collections.sort(capsules, (a, b) -> {
+                int ia = order.indexOf(a.key), ib = order.indexOf(b.key);
+                return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+            });
         }
 
         for (int i = 0; i < capsules.size(); i++) {
@@ -1185,6 +1216,19 @@ public final class ControlPanelOverlay {
         SleepReceiver.setTimer(c, next);
     }
 
+    private static void chooseSleepTimer(Context c) {
+        MainActivity host = MainActivity.activeInstance;
+        if (host == null || !host.resumed) { cycleSleepTimer(c); return; }
+        dismissAll(c);
+        new android.app.AlertDialog.Builder(host, R.style.TvHomeDialog).setTitle("Sleep timer · " + timerState(c))
+                .setItems(new String[]{"Cancel timer", "15 minutes", "30 minutes", "60 minutes", "90 minutes", "120 minutes"},
+                        (dialog, which) -> {
+                            int[] values = {0, 15, 30, 60, 90, 120};
+                            SleepReceiver.setTimer(c, values[which]);
+                            android.widget.Toast.makeText(c, timerState(c), 0).show();
+                        }).setNegativeButton("Back", null).show();
+    }
+
     // ---------------------------------------------------------------- Custom Control Panel Actions & Visibility
 
     public static final String PREFS_CP = "control_panel";
@@ -1242,8 +1286,10 @@ public final class ControlPanelOverlay {
     public static final String ITEM_SETTINGS = "settings";
     public static final String ITEM_SEARCH = "search";
     public static final String ITEM_WEATHER_PANEL = "weather_panel";
+    public static final String ITEM_PROFILES = "profiles";
 
     public static final String[][] ALL_CP_ITEMS = {
+        {ITEM_PROFILES, "Profiles", "Profiller"},
         {ITEM_WIFI, "Wi-Fi", "Wi-Fi"},
         {ITEM_BLUETOOTH, "Bluetooth", "Bluetooth"},
         {ITEM_MEMORY, "Memory / Recent Apps", "Bellek / Son Uygulamalar"},
@@ -1270,6 +1316,28 @@ public final class ControlPanelOverlay {
             }
         }
         return itemKey;
+    }
+
+    /** Saved tile order (item keys); items missing from it keep their built-in position after the listed ones. */
+    public static List<String> itemOrder(Context c) {
+        List<String> out = new ArrayList<>();
+        String saved = cpPrefs(c).getString("item_order", "");
+        if (!saved.isEmpty()) for (String k : saved.split(",")) if (!k.isEmpty()) out.add(k);
+        for (String[] row : ALL_CP_ITEMS) if (!out.contains(row[0])) out.add(row[0]);
+        return out;
+    }
+
+    public static void moveItemUp(Context c, String key) {
+        List<String> o = itemOrder(c);
+        int i = o.indexOf(key);
+        if (i <= 0) return;
+        o.remove(i);
+        o.add(i - 1, key);
+        cpPrefs(c).edit().putString("item_order", android.text.TextUtils.join(",", o)).apply();
+    }
+
+    public static void resetItemOrder(Context c) {
+        cpPrefs(c).edit().remove("item_order").apply();
     }
 
     public static boolean isItemEnabled(Context c, String itemKey) {
@@ -1476,18 +1544,36 @@ public final class ControlPanelOverlay {
         sbg.setStroke(Math.max(1, dp(u, 1)), 0x38FFFFFF);
         card.setBackground(sbg);
 
+        View btnEdit = makeOverlayGearOptionRow(
+                svc,
+                u,
+                "sliders",
+                I18n.s(svc, "Edit home screen", "Ana ekranı düzenle"),
+                I18n.s(svc, "Rearrange apps and widgets, then save or cancel",
+                        "Uygulamaları ve widget'ları düzenleyin, ardından kaydedin veya iptal edin"),
+                () -> {
+                    closeSheet.run();
+                    startExternal(svc, new Intent(svc, MainActivity.class).putExtra("edit_home", true)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                });
+        card.addView(btnEdit);
+        rows.add(btnEdit);
+
         View btnHomeSettings = makeOverlayGearOptionRow(
                 svc,
                 u,
                 "sliders",
-                I18n.s(svc, "Home settings", "Ana ekran ayarları"),
-                I18n.s(svc, "Language, weather, scenes, apps and people",
-                        "Dil, hava durumu, sahneler, uygulamalar ve kişiler"),
+                I18n.s(svc, "Launcher settings", "Başlatıcı ayarları"),
+                I18n.s(svc, "Look, widgets, apps, people and more",
+                        "Görünüm, widget'lar, uygulamalar, kişiler ve daha fazlası"),
                 () -> {
                     closeSheet.run();
                     startExternal(svc, new Intent(svc, SettingsActivity.class));
                 });
-        card.addView(btnHomeSettings);
+        LinearLayout.LayoutParams hslp0 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hslp0.topMargin = dp(u, 2);
+        card.addView(btnHomeSettings, hslp0);
         rows.add(btnHomeSettings);
 
         View btnTvSettings = makeOverlayGearOptionRow(
@@ -1506,6 +1592,23 @@ public final class ControlPanelOverlay {
         tvlp.topMargin = dp(u, 2);
         card.addView(btnTvSettings, tvlp);
         rows.add(btnTvSettings);
+
+        View btnPerms = makeOverlayGearOptionRow(
+                svc,
+                u,
+                "bolt",
+                I18n.s(svc, "Home & permissions", "Ana ekran ve izinler"),
+                I18n.s(svc, "Phone remote, sports, screensaver and permissions",
+                        "Telefon kumandası, spor, ekran koruyucu ve izinler"),
+                () -> {
+                    closeSheet.run();
+                    startExternal(svc, new Intent(svc, SettingsActivity.class).putExtra("page", "quick"));
+                });
+        LinearLayout.LayoutParams pmlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pmlp.topMargin = dp(u, 2);
+        card.addView(btnPerms, pmlp);
+        rows.add(btnPerms);
 
         if (CustomMedia.isRedditWallpaperActiveOnCurrentLook(svc)) {
             View btnNextWall = makeOverlayGearOptionRow(
@@ -1571,7 +1674,7 @@ public final class ControlPanelOverlay {
         btnHomeSettings.requestFocus();
     }
 
-    private static View makeOverlayGearOptionRow(
+    static View makeOverlayGearOptionRow(
             Context c, float u, String glyphName, String title, String sub, Runnable onClick) {
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -1731,7 +1834,7 @@ public final class ControlPanelOverlay {
             list.add(makeFallbackInput("com.droidlogic.tvinput/.services.Hdmi2InputService/HW6", "HDMI 2", android.media.tv.TvInputInfo.TYPE_HDMI));
             list.add(makeFallbackInput("com.droidlogic.tvinput/.services.Hdmi3InputService/HW7", "HDMI 3", android.media.tv.TvInputInfo.TYPE_HDMI));
             list.add(makeFallbackInput("com.droidlogic.tvinput/.services.Hdmi4InputService/HW8", "HDMI 4", android.media.tv.TvInputInfo.TYPE_HDMI));
-            list.add(makeFallbackInput("tv_channels", I18n.s(hostCtx, "Channels", "Kanallar"), android.media.tv.TvInputInfo.TYPE_TUNER));
+            list.add(makeFallbackInput("tv_channels", I18n.s(hostCtx, "Live TV", "Canlı TV"), android.media.tv.TvInputInfo.TYPE_TUNER));
             list.add(makeFallbackInput("com.droidlogic.tvinput/.services.Av1InputService/HW1", "AV", android.media.tv.TvInputInfo.TYPE_COMPOSITE));
         }
 
@@ -2055,7 +2158,7 @@ public final class ControlPanelOverlay {
         }
     }
 
-    private static boolean startExternal(Context c, Intent... intents) {
+    static boolean startExternal(Context c, Intent... intents) {
         android.content.pm.PackageManager pm = c.getPackageManager();
         for (Intent i : intents) {
             if (i == null) continue;
@@ -2073,7 +2176,7 @@ public final class ControlPanelOverlay {
         return false;
     }
 
-    private static int dp(float unit, float u) {
+    static int dp(float unit, float u) {
         return Math.round(u * unit);
     }
 }

@@ -32,6 +32,24 @@ final class Inputs {
     static final String[] USB_APPS = {"com.droidlogic.mediacenter", "com.droidlogic.FileBrower", "com.yunfang.files",
             "nextapp.fx", "com.android.documentsui"};
 
+    static final String LIVE_TV = "live_tv";
+
+    private static boolean canOpenLiveTv(Context c) {
+        try {
+            return new Intent(Intent.ACTION_VIEW, TvContract.Channels.CONTENT_URI).resolveActivity(c.getPackageManager()) != null;
+        } catch (Exception e) { return false; }
+    }
+
+    /** Opens the TV's live channels; falls back to the remote's TV key. */
+    static boolean openLiveTv(Context c) {
+        try {
+            c.startActivity(new Intent(Intent.ACTION_VIEW, TvContract.Channels.CONTENT_URI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (Exception e) {
+            try { ButtonMapper.sendKeyCode(c, android.view.KeyEvent.KEYCODE_TV); return true; } catch (Exception e2) { return false; }
+        }
+    }
+
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("inputs", Context.MODE_PRIVATE);
     }
@@ -81,6 +99,14 @@ final class Inputs {
         }
         out.sort((a, b) -> Integer.compare(rank(a), rank(b)) != 0 ? Integer.compare(rank(a), rank(b))
                 : a.label.compareToIgnoreCase(b.label));
+        // A Live TV button that opens the TV's live channels (kept even if the built-in tuner is listed as "TV")
+        boolean hasTuner = false;
+        for (Input t : out) if (t.type == TvInputInfo.TYPE_TUNER) hasTuner = true;
+        if (!hasTuner && (!out.isEmpty() || canOpenLiveTv(c))) {
+            Input live = new Input();
+            live.id = LIVE_TV; live.label = "Live TV"; live.type = TvInputInfo.TYPE_TUNER;
+            out.add(live);
+        }
         // A plugged-in USB drive shows as its own source (opens the TV's file or media app).
         if (!out.isEmpty()) {
             try {
@@ -146,6 +172,7 @@ final class Inputs {
 
     /** Switches the TV to the input. Returns false when no app can show it. */
     static boolean open(Context c, Input in) {
+        if (LIVE_TV.equals(in.id)) return openLiveTv(c);
         if (in.usb) {
             for (String pkg : USB_APPS) {
                 Intent l = c.getPackageManager().getLeanbackLaunchIntentForPackage(pkg);

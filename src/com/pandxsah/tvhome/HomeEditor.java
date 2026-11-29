@@ -141,6 +141,18 @@ final class HomeEditor {
         if ("weather".equals(id)) {
             w.label = I18n.t(host, "weather");
             w.glyph = "☀";
+        } else if ("sports".equals(id)) {
+            w.label = "Sports";
+            w.glyph = "★";
+        } else if ("trending".equals(id)) {
+            w.label = "Trending";
+            w.glyph = "▶";
+        } else if ("mediaserver".equals(id)) {
+            w.label = "Media server";
+            w.glyph = "▣";
+        } else if (ExtraWidgets.isExtra(id)) {
+            w.label = ExtraWidgets.label(id);
+            w.glyph = ExtraWidgets.glyph(id);
         } else if ("media".equals(id)) {
             w.label = I18n.s(host, "Now playing", "Şimdi çalıyor");
             w.glyph = "♪";
@@ -758,6 +770,13 @@ final class HomeEditor {
     }
 
     private void save() {
+        try {
+            SettingsBackup.beginHomeEdit(host, Profiles.prefsName(Profiles.currentId(host)),
+                    Profiles.scopedName("home_dashboard_prefs", Profiles.currentId(host)));
+        } catch (Exception e) {
+            host.toast("Could not save recovery data. No changes were saved.");
+            return;
+        }
         SharedPreferences p = host.prefs;
         Set<String> other = new HashSet<>(p.getStringSet(MainActivity.PREF_OTHER, java.util.Collections.<String>emptySet()));
         Set<String> hid = new HashSet<>(p.getStringSet(MainActivity.PREF_HIDDEN, java.util.Collections.<String>emptySet()));
@@ -792,11 +811,18 @@ final class HomeEditor {
         for (Widget w : removedWidgets) {
             if ("weather".equals(w.id)) HomeDashboard.setWidgetWeatherEnabled(host, false);
             else if ("media".equals(w.id)) HomeDashboard.setWidgetMediaEnabled(host, false);
+            else if ("sports".equals(w.id)) SportsWidget.prefs(host).edit().putBoolean("sports_enabled", false).apply();
+            else if ("trending".equals(w.id)) TrendingWidget.prefs(host).edit().putBoolean("trending_enabled", false).apply();
+            else if ("mediaserver".equals(w.id)) MediaServerWidget.prefs(host).edit().putBoolean("mediaserver_enabled", false).apply();
+            else if (ExtraWidgets.isExtra(w.id)) ExtraWidgets.setEnabled(host, w.id, false);
             else if (w.pkg != null) HomeDashboard.removeCustomWidget(host, w.pkg);
         }
         List<String> ids = new ArrayList<>();
         for (Widget w : widgets) ids.add(w.id);
         ok &= HomeDashboard.saveWidgetOrder(host, ids);
+        try { SettingsBackup.finishHomeEdit(host, ok); }
+        catch (Exception e) { host.toast("Save recovery is pending. Free storage and restart TV Home."); return; }
+        if (!ok) { host.toast("Could not save. Previous layout restored."); return; }
 
         close();
         host.reload(null);

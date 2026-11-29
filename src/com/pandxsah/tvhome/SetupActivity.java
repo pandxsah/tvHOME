@@ -447,7 +447,7 @@ public class SetupActivity extends Activity {
             FrameLayout box = new FrameLayout(this);
             box.setPadding(pad, pad / 2, pad, 0);
             box.addView(in);
-            android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                     .setTitle(tr("Your name", "Ad\u0131n\u0131z")).setView(box)
                     .setPositiveButton(tr("OK", "Tamam"), (d, w) -> {
                         String n = in.getText().toString().trim();
@@ -726,7 +726,7 @@ public class SetupActivity extends Activity {
         FrameLayout box = new FrameLayout(this);
         box.setPadding(pad, pad / 2, pad, 0);
         box.addView(in);
-        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                 .setTitle(tr("Choose City", "\u015eehir Se\u00e7in"))
                 .setView(box)
                 .setPositiveButton(tr("Search", "Ara"), (d, w) -> {
@@ -764,7 +764,7 @@ public class SetupActivity extends Activity {
             Weather.Place pl = res.get(i);
             names[i] = pl.detail.isEmpty() ? pl.name : pl.name + "  \u00b7  " + pl.detail;
         }
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                 .setTitle(tr("Matching places", "E\u015fle\u015fen konumlar"))
                 .setItems(names, (d, w) -> {
                     Weather.Place picked = res.get(w);
@@ -1005,7 +1005,7 @@ public class SetupActivity extends Activity {
     }
 
     private void executeStep1SetDefaultLauncherViaAdb() {
-        android.app.AlertDialog progress = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        android.app.AlertDialog progress = new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                 .setTitle(tr("Setting Default Launcher…", "Varsayılan Başlatıcı Ayarlanıyor…"))
                 .setMessage(tr("Setting ROLE_HOME and default home activity over Local ADB…",
                         "Yerel ADB üzerinden ROLE_HOME ve varsayılan ana ekran etkinliği ayarlanıyor…"))
@@ -1037,14 +1037,14 @@ public class SetupActivity extends Activity {
         boolean secureModeSelected = LocalAdb.getAdbMode(this) == LocalAdb.ADB_MODE_SECURE_CLOSE;
         boolean adbOff = !LocalAdb.isAdbSettingEnabled(this) && !LocalAdb.portReachable;
         if (secureModeSelected || adbOff) {
-            new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                     .setTitle(tr("ADB Mode Required", "ADB Modu Gerekli"))
                     .setMessage(tr(
                             "You need the ADB mode enabled for this troubleshooting step. You can always change the ADB mode from Settings later.\n\nWould you like to enable ADB now or skip this step?",
                             "Bu sorun giderme adımı için ADB moduna ihtiyacınız vardır. ADB modunu daha sonra istediğiniz zaman Ayarlar'dan değiştirebilirsiniz.\n\nADB'yi şimdi etkinleştirmek mi yoksa bu adımı atlamak mı istersiniz?"))
                     .setPositiveButton(tr("Enable ADB Now", "ADB'yi Şimdi Etkinleştir"), (d, w) -> {
                         LocalAdb.setAdbMode(this, LocalAdb.ADB_MODE_PERSISTENT);
-                        android.app.AlertDialog progress = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        android.app.AlertDialog progress = new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                                 .setTitle(tr("Enabling ADB…", "ADB Etkinleştiriliyor…"))
                                 .setMessage(tr("Turning on ADB debugging for this troubleshooting step…",
                                         "Bu sorun giderme adımı için ADB hata ayıklama açılıyor…"))
@@ -1061,7 +1061,7 @@ public class SetupActivity extends Activity {
                             if (success || LocalAdb.isAdbSettingEnabled(this) || LocalAdb.portReachable) {
                                 stepAction.run();
                             } else {
-                                new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                                new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                                         .setTitle(tr("Turn On ADB Debugging", "ADB Hata Ayıklamayı Açın"))
                                         .setMessage(tr(
                                                 "Please enable USB Debugging / Network Debugging in Developer Options, then return here to run this step.",
@@ -1098,7 +1098,7 @@ public class SetupActivity extends Activity {
 
     private void runEasyAdbGrant() {
         final boolean closeAfter = LocalAdb.getAdbMode(this) == LocalAdb.ADB_MODE_SECURE_CLOSE;
-        android.app.AlertDialog progress = new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        android.app.AlertDialog progress = new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                 .setTitle(closeAfter
                         ? tr("Secure Setup (ADB)", "Güvenli Kurulum (ADB)")
                         : tr("Persistent ADB Setup", "Kalıcı ADB Kurulumu"))
@@ -1117,7 +1117,7 @@ public class SetupActivity extends Activity {
             }
             if (success) {
                 if (closeAfter) {
-                    new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                             .setTitle(tr("Permissions Granted & ADB Closed", "İzinler Verildi ve ADB Kapatıldı"))
                             .setMessage(tr(
                                     "WRITE_SECURE_SETTINGS and all launcher permissions are now active, and ADB (port 5555) has been closed for your security.\n\n"
@@ -1136,7 +1136,7 @@ public class SetupActivity extends Activity {
             } else {
                 permMode = 1;
                 show(5, 0);
-                new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
                         .setTitle(tr("ADB Debugging Needed", "ADB Hata Ayıklama Gerekli"))
                         .setMessage(tr(
                                 "Could not connect to local ADB on port 5555.\n\nPlease make sure USB Debugging / Network Debugging is turned ON in Developer Options, then try again — or choose Manual Setup.",

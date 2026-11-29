@@ -782,6 +782,28 @@ public class SettingsActivity extends Activity {
         openSubMenu("bm_key:" + keyCode);
     }
 
+    /** Pick a Control Panel tile to move one place earlier; the dialog reopens so several moves are quick. */
+    private void showTileOrderDialog() {
+        final String[] movable = {ControlPanelOverlay.ITEM_PROFILES, ControlPanelOverlay.ITEM_WIFI,
+                ControlPanelOverlay.ITEM_BLUETOOTH, ControlPanelOverlay.ITEM_MEMORY, ControlPanelOverlay.ITEM_DND,
+                ControlPanelOverlay.ITEM_AUDIO, ControlPanelOverlay.ITEM_TIMER, ControlPanelOverlay.ITEM_AMBIENT,
+                ControlPanelOverlay.ITEM_POWER};
+        final java.util.List<String> order = new java.util.ArrayList<>(ControlPanelOverlay.itemOrder(this));
+        final java.util.List<String> keys = new java.util.ArrayList<>();
+        for (String k : order) for (String m : movable) if (m.equals(k)) keys.add(k);
+        final String[] labels = new String[keys.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = (i + 1) + ".  " + ControlPanelOverlay.getItemTitle(this, keys.get(i));
+        new android.app.AlertDialog.Builder(this, R.style.TvHomeDialog)
+                .setTitle("Pick a tile to move up")
+                .setItems(labels, (d, which) -> {
+                    ControlPanelOverlay.moveItemUp(this, keys.get(which));
+                    showTileOrderDialog();
+                })
+                .setNeutralButton("Reset order", (d, w) -> ControlPanelOverlay.resetItemOrder(this))
+                .setNegativeButton("Done", null)
+                .show();
+    }
+
     private void rebuildMainRows() {
         boolean wasInRows = inRows;
         int prevFocusIdx = getFocusedRowIndex();
@@ -943,6 +965,53 @@ public class SettingsActivity extends Activity {
     void pageLookAndScenes() {
         boolean scenesLook = Scenes.isScenesLook(this);
 
+        section(tr("HOME SCREEN", "ANA EKRAN"));
+        row(tr("Customize home screen", "Ana ekranı özelleştir"),
+                () -> "›",
+                () -> openSubMenu("customize_home"));
+
+        row(tr("Games mode", "Oyun modu"),
+                () -> MainActivity.gamesModeOn(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
+                () -> {
+                    android.content.SharedPreferences hp = Profiles.homePrefs(this);
+                    android.content.SharedPreferences gp = getSharedPreferences("games_mode_state", 0);
+                    boolean next = !MainActivity.gamesModeOn(this);
+                    hp.edit().putBoolean("games_mode", next).apply();
+                    if (next) {
+                        gp.edit().putInt("prev_dim", getSharedPreferences("dimmer", 0).getInt("level", 0)).apply();
+                        Dimmer.setLevel(this, Dimmer.OFF);
+                    } else {
+                        Dimmer.setLevel(this, gp.getInt("prev_dim", 0));
+                    }
+                    rebuildMainRows();
+                    showStatusMsg(next ? tr("Games mode on: games, Inputs and Settings only, dimming off. Reopen Home.",
+                            "Oyun modu açık. Ana ekranı yeniden açın.")
+                            : tr("Games mode off. Reopen Home.", "Oyun modu kapalı."));
+                });
+        row(tr("Backdrop follows focused app", "Odaktaki uygulamanın arka planı"),
+                () -> MainActivity.appBackdropOn(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
+                () -> {
+                    boolean next = !MainActivity.appBackdropOn(this);
+                    Profiles.homePrefs(this).edit().putBoolean("app_backdrop", next).apply();
+                    rebuildMainRows();
+                    showStatusMsg(next ? tr("Backdrop on. Open Home to see it.", "Açık. Ana ekranda görün.")
+                            : tr("Backdrop off.", "Kapalı."));
+                });
+
+        section(tr("SCREEN DIMMING", "EKRAN KARARTMA"));
+        for (int lvl = Dimmer.OFF; lvl <= Dimmer.AUTO; lvl++) {
+            final int level = lvl;
+            String sub = lvl == Dimmer.AUTO ? tr("A little from 8 pm, more from 10 pm to 6 am", "Akşam 20:00'den itibaren az, 22:00-06:00 arası daha fazla")
+                    : lvl == Dimmer.OFF ? tr("Normal brightness", "Normal parlaklık")
+                    : tr("Dims everything on screen", "Ekrandaki her şeyi karartır");
+            choiceRow(tr(Dimmer.label(lvl), Dimmer.label(lvl)), sub, Dimmer.level(this) == lvl, () -> {
+                boolean ok = Dimmer.setLevel(this, level);
+                rebuildMainRows();
+                showStatusMsg(ok ? tr("Dimming: " + Dimmer.label(level), "Karartma: " + Dimmer.label(level))
+                        : tr("Turn on the TV Home accessibility service to dim the screen.", "Ekranı karartmak için TV Home erişilebilirlik hizmetini açın."));
+            });
+        }
+
         section(tr("LOOK", "GÖRÜNÜM"));
         choiceRow(
                 tr("Night scenes", "Gece sahneleri"),
@@ -1007,7 +1076,7 @@ public class SettingsActivity extends Activity {
                         });
             }
             row(tr("Each scene stays", "Her sahne süresi"),
-                    () -> Scenes.getStaySeconds(this) + tr(" seconds", " saniye"),
+                    () -> Scenes.stayLabel(Scenes.getStaySeconds(this)),
                     () -> {
                         Scenes.cycleStaySeconds(this);
                         refreshAll();
@@ -1480,6 +1549,7 @@ public class SettingsActivity extends Activity {
                     () -> openSubMenu("lock_screen_settings"));
         }
 
+        row("Control Panel tile order", () -> "Move tiles up", this::showTileOrderDialog);
         section(tr("CONTROL PANEL ITEMS (SHOW / HIDE)", "DENETİM PANELİ ÖĞELERİ (GÖSTER / GİZLE)"));
         for (final String[] itemRow : ControlPanelOverlay.ALL_CP_ITEMS) {
             final String itemKey = itemRow[0];
@@ -1598,6 +1668,54 @@ public class SettingsActivity extends Activity {
     }
 
     void pageQuickAndHome() {
+        section("V1.5 FEATURES");
+        row("Phone web remote", () -> PhoneRemote.enabled(this) ? "On · HTTPS" : "Off", () -> PhoneRemote.settings(this));
+        row("Sports widget", () -> SportsWidget.enabled(this) ? "On" : "Off", () -> SportsWidget.settings(this));
+        row("Trending picks widget", () -> TrendingWidget.enabled(this) ? "On" : "Off", () -> TrendingWidget.settings(this));
+        row("Home cards (photos, bedtime, rain, scenes)", () -> "Choose", () -> ExtraWidgets.settings(this));
+        row("Canvas Home (design on phone)", () -> CanvasHome.enabled(this) ? "On" : "Off", () -> {
+            CanvasHome.setEnabled(this, !CanvasHome.enabled(this));
+            if (MainActivity.activeInstance != null) MainActivity.activeInstance.refreshClassicDashboard();
+            refreshAll();
+            showStatusMsg(CanvasHome.enabled(this)
+                    ? "Canvas Home on. Design it from the Phone web remote: pair as admin, Customise tab, Design Home."
+                    : "Canvas Home off.");
+        });
+        row("Reset canvas layout", () -> "Reset", () -> {
+            CanvasHome.reset(this);
+            if (MainActivity.activeInstance != null) MainActivity.activeInstance.refreshClassicDashboard();
+            showStatusMsg("Canvas layout reset.");
+        });
+        row("Startup animation", () -> StartupSplash.enabled(this) ? "On" : "Off", () -> {
+            StartupSplash.setEnabled(this, !StartupSplash.enabled(this));
+            refreshAll();
+        });
+        row("Preview startup animation", () -> "Play", () -> StartupSplash.preview(this));
+        row("Bedside clock", () -> "Open", () -> startActivity(new android.content.Intent(this, BedsideActivity.class)));
+        row("Plex / Immich card", () -> MediaServerWidget.enabled(this) ? "On" : "Off", () -> MediaServerWidget.settings(this));
+        row("Home Assistant", () -> HomeAssistant.configured(this) ? "Connected" : "Not set", () -> HomeAssistant.settings(this));
+        row("Icon pack", () -> IconPacks.selectedLabel(this), () -> IconPacks.settings(this, () -> {
+            rebuildMainRows();
+            showStatusMsg("Icon pack set. Reopen Home to see it.");
+        }));
+        row("Assistant tile on Home", () -> MainActivity.assistantTileOn(this) ? "On" : "Off", () -> {
+            android.content.SharedPreferences hp = Profiles.scoped(this, "home_dashboard_prefs");
+            hp.edit().putBoolean("assistant_tile", !MainActivity.assistantTileOn(this)).apply();
+            rebuildMainRows();
+            showStatusMsg("Assistant tile " + (MainActivity.assistantTileOn(this) ? "on" : "off") + ". Reopen Home to see it.");
+        });
+        row("Cinematic screensaver preview", () -> "Your uploaded photos and videos",
+                () -> startActivity(new Intent(this, CinematicActivity.class)));
+        row("Cinematic launcher idle mode", () -> getSharedPreferences("screensaver", MODE_PRIVATE)
+                .getBoolean("cinematic", false) ? "On" : "Off", () -> {
+                    android.content.SharedPreferences p = getSharedPreferences("screensaver", MODE_PRIVATE);
+                    p.edit().putBoolean("cinematic", !p.getBoolean("cinematic", false)).apply();
+                    refreshAll();
+                });
+        row("Choose system screensaver", () -> "Select TV Home Cinematic if available", () -> {
+            try { startActivity(new Intent("android.settings.DREAM_SETTINGS")); }
+            catch (Exception e) { showStatusMsg("This TV hides the screensaver picker. Use launcher idle mode."); }
+        });
         section(tr("HOME & PERMISSIONS", "ANA EKRAN VE İZİNLER"));
         row(tr("Default home screen", "Varsayılan ana ekran"),
                 () -> Perms.isDefaultHome(this) ? tr("Active", "Etkin") : tr("Set as default…", "Varsayılan yap…"),
@@ -1889,7 +2007,7 @@ public class SettingsActivity extends Activity {
         section(tr("RESET", "SIFIRLAMA"));
         row(tr("Reset settings to defaults", "Ayarları varsayılana sıfırla"),
                 () -> "",
-                () -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                () -> new AlertDialog.Builder(this, R.style.TvHomeDialog)
                         .setTitle(tr("Reset settings?", "Ayarlar sıfırlansın mı?"))
                         .setMessage(tr("This resets look, scenes, clock and language settings back to defaults.",
                                 "Bu işlem görünüm, sahne, saat ve dil ayarlarını varsayılana sıfırlar."))
@@ -1908,7 +2026,7 @@ public class SettingsActivity extends Activity {
                     "Giriş yapmak için Ana ekranda " + cloud.name() + " simgesine gel ve QR kodu tara."));
             return;
         }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        new AlertDialog.Builder(this, R.style.TvHomeDialog)
                 .setTitle(tr("Sign out of " + cloud.name() + "?", cloud.name() + " hesabından çıkılsın mı?"))
                 .setMessage(tr("Continue watching on the dock will stop showing your " + cloud.name()
                                 + " titles. The " + cloud.name() + " app itself stays signed in.",
@@ -4858,7 +4976,7 @@ public class SettingsActivity extends Activity {
                     refreshAll();
                 });
         row(tr("Each wallpaper stays", "Her duvar kağıdı süresi"),
-                () -> Scenes.getStaySeconds(this) + tr(" seconds", " saniye"),
+                () -> Scenes.stayLabel(Scenes.getStaySeconds(this)),
                 () -> {
                     Scenes.cycleStaySeconds(this);
                     refreshAll();
@@ -5747,7 +5865,7 @@ public class SettingsActivity extends Activity {
     }
 
     AlertDialog.Builder dialog(String title) {
-        return new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title);
+        return new AlertDialog.Builder(this, R.style.TvHomeDialog).setTitle(title);
     }
 
     String version() {

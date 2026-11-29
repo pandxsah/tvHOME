@@ -81,7 +81,9 @@ final class Profiles {
                 JSONObject o = a.getJSONObject(i);
                 Profile p = new Profile();
                 p.id = o.getString("id");
+                if (!p.id.matches("p[0-9]{1,3}")) continue;
                 p.name = o.getString("name");
+                if (p.name.length() > 80) p.name = p.name.substring(0, 80);
                 p.color = o.optInt("color", 0);
                 p.emoji = o.optString("emoji", "");
                 out.add(p);
@@ -144,7 +146,9 @@ final class Profiles {
     }
 
     static void setCurrent(Context c, String id) {
+        if (id == null || !id.matches("p[0-9]{1,3}")) return;
         store(c).edit().putString("current", id).apply();
+        CustomMedia.profileChanged();
     }
 
     static Profile add(Context c, String name) {
@@ -222,7 +226,7 @@ final class Profiles {
     /** Id of the current profile, read cheaply (no list parsing). */
     static String currentId(Context c) {
         String id = store(c).getString("current", "p1");
-        return id == null || id.isEmpty() ? "p1" : id;
+        return id == null || !id.matches("p[0-9]{1,3}") ? "p1" : id;
     }
 
     /** Name of a per-profile preference file: the first profile keeps the original name, so nothing is lost. */
@@ -236,7 +240,7 @@ final class Profiles {
     }
 
     /** Preference files that belong to a profile, besides its home layout. */
-    static final String[] SCOPED_BASES = {"home_dashboard_prefs", "settings", "media_widget_last"};
+    static final String[] SCOPED_BASES = {"home_dashboard_prefs", "settings", "media_widget_last", "custom_media", "classic_prefs"};
 
     /** Layout/background preferences of the current profile. */
     static SharedPreferences homePrefs(Context c) {

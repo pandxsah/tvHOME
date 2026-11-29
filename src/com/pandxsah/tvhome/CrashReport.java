@@ -52,7 +52,7 @@ final class CrashReport {
             tv.setPadding(24, 16, 24, 16);
             ScrollView sv = new ScrollView(a);
             sv.addView(tv);
-            new AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            new AlertDialog.Builder(a, R.style.TvHomeDialog)
                     .setTitle("TV Home crashed last time")
                     .setView(sv)
                     .setPositiveButton("OK", null)
