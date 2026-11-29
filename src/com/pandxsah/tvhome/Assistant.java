@@ -245,9 +245,14 @@ final class Assistant {
             int code = con.getResponseCode();
             InputStream in = code / 100 == 2 ? con.getInputStream() : con.getErrorStream();
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            if (in != null) try (InputStream s = in) {
-                byte[] b = new byte[8192]; int n;
-                while ((n = s.read(b)) != -1) { if (bytes.size() + n > 1 << 20) break; bytes.write(b, 0, n); }
+            if (in != null) {
+                try {
+                    byte[] b = new byte[8192];
+                    int n;
+                    while ((n = in.read(b)) != -1) { if (bytes.size() + n > 1 << 20) break; bytes.write(b, 0, n); }
+                } finally {
+                    in.close();
+                }
             }
             String t = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
             if (code / 100 != 2) {

@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -83,8 +83,9 @@ jobs:
           javac -nowarn -encoding UTF-8 --release 8 -classpath "$ANDROID_JAR" -d $B/classes $(find src $B/gen -name '*.java')
           javac -nowarn -cp "$ASM" -d $B/tool tools/desugar/Desugar.java tools/desugar/Verify.java tools/desugar/Resolve.java
           java -cp "$B/tool:$ASM" Desugar $B/classes $B/desugared
-          java -cp "$B/tool:$ASM" Verify $B/desugared
-          java -cp "$B/tool:$ASM" Resolve $B/desugared
+          java -cp "$B/tool:$ASM" Verify $B/desugared | tee $B/verify.txt
+          java -cp "$B/tool:$ASM" Resolve $B/desugared | tee -a $B/verify.txt
+          if grep -Eq "problems [1-9]" $B/verify.txt; then echo "::error::The bytecode checks found problems (see above)"; exit 1; fi
           "$BT/d8" --release --min-api 26 --lib "$ANDROID_JAR" --output $B/dex $(find $B/desugared -name '*.class')
           if "$BT/dexdump" -d $B/dex/classes.dex | grep -q invoke-custom; then echo "::error::invoke-custom left in dex"; exit 1; fi
           cp $B/unsigned.apk $B/base.apk
