@@ -73,11 +73,10 @@ jobs:
         id: v
         run: |
           prop() { grep -E "^$1=" version.properties | head -1 | cut -d= -f2- | tr -d '\r'; }
-          echo "name=$(prop VERSION_NAME)" >> "$GITHUB_OUTPUT"
+          [[ "$GITHUB_REF" == refs/tags/* ]] || echo "name=$(prop VERSION_NAME)" >> "$GITHUB_OUTPUT"
           echo "code=$(prop VERSION_CODE)" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF" == refs/tags/* && "${GITHUB_REF_NAME#v}" != "$(prop VERSION_NAME)" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION_NAME $(prop VERSION_NAME) in version.properties"; exit 1
-          fi
+          # A release's tag is its version: the app is built with the tag's name, whatever version.properties says.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"; fi
 
       - name: Build (unsigned)
         run: |
