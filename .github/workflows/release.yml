@@ -51,10 +51,17 @@ jobs:
           echo "BT=$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_ENV"
           echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-34/android.jar" >> "$GITHUB_ENV"
 
+      - name: Cache ASM
+        uses: actions/cache@v4
+        with:
+          path: .tools
+          key: asm-${{ env.ASM_VERSION }}
+
       - name: ASM (for the lambda desugarer)
         run: |
           mkdir -p .tools
           for a in asm asm-commons asm-tree asm-analysis; do
+            [ -s ".tools/$a-$ASM_VERSION.jar" ] && continue
             curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o ".tools/$a-$ASM_VERSION.jar" \
               "https://repo1.maven.org/maven2/org/ow2/asm/$a/$ASM_VERSION/$a-$ASM_VERSION.jar" \
             || curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o ".tools/$a-$ASM_VERSION.jar" \
