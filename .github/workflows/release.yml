@@ -55,7 +55,10 @@ jobs:
         run: |
           mkdir -p .tools
           for a in asm asm-commons asm-tree asm-analysis; do
-            curl -fsSL -o ".tools/$a-$ASM_VERSION.jar" "https://repo1.maven.org/maven2/org/ow2/asm/$a/$ASM_VERSION/$a-$ASM_VERSION.jar"
+            curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o ".tools/$a-$ASM_VERSION.jar" \
+              "https://repo1.maven.org/maven2/org/ow2/asm/$a/$ASM_VERSION/$a-$ASM_VERSION.jar" \
+            || curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o ".tools/$a-$ASM_VERSION.jar" \
+              "https://maven-central.storage-download.googleapis.com/maven2/org/ow2/asm/$a/$ASM_VERSION/$a-$ASM_VERSION.jar"
           done
           echo "ASM=$(ls .tools/asm*-$ASM_VERSION.jar | paste -sd: -)" >> "$GITHUB_ENV"
 
