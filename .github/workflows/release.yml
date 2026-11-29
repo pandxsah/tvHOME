@@ -92,6 +92,9 @@ jobs:
           (cd $B/dex && zip -q ../base.apk classes*.dex)
           "$BT/zipalign" -f 4 $B/base.apk $B/TVHome-unsigned.apk
           "$BT/aapt2" dump badging $B/TVHome-unsigned.apk | head -1
+          # The Loop videos are played straight from the APK, so they must be stored, not compressed.
+          if unzip -v $B/TVHome-unsigned.apk | grep -E "\.mp4$" | grep -q Defl; then echo "::error::mp4 assets are compressed"; exit 1; fi
+          unzip -v $B/TVHome-unsigned.apk | grep -E "\.mp4$" || true
 
       - name: Should this run publish?
         id: pub
