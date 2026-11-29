@@ -1169,6 +1169,12 @@ public class PowerService extends AccessibilityService {
         if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && e.getPackageName() != null) {
             String fgPkg = e.getPackageName().toString();
             String clsName = e.getClassName() != null ? e.getClassName().toString() : "";
+            // Kids mode: anything not on the kids profile's list goes straight back to TV Home.
+            if (!KidsMode.allowed(this, fgPkg)) {
+                BootReceiver.launchHomeImmediately(this);
+                KidsMode.blocked(this);
+                return;
+            }
             RecentAppsOverlay.recordAppUsed(this, fgPkg);
             MediaWatchService.pollActiveSessionsAsync(this);
 

@@ -3199,6 +3199,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (a == null || a.launch == null) return;
+        if (!KidsMode.allowed(this, a.pkg)) { KidsMode.blocked(this); return; }
         try {
             showLaunchDim();
             startActivity(a.launch);
@@ -5940,6 +5941,9 @@ public class MainActivity extends Activity {
         in.requestFocus();
     }
 
+    /** True while a kids-mode PIN has just been entered for this profile switch. */
+    private boolean leavingKids;
+
     void refreshAvatar() {
         boolean multi = Profiles.list(this).size() > 1;
         if (avatarView != null) {
@@ -5953,6 +5957,10 @@ public class MainActivity extends Activity {
     void switchProfile(String id) {
         if (id.equals(Profiles.current(this).id) && prefs != null) {
             refreshAvatar();
+            return;
+        }
+        if (KidsMode.active(this) && !leavingKids) {
+            KidsMode.askPin(this, () -> { leavingKids = true; try { switchProfile(id); } finally { leavingKids = false; } }, this::refreshAvatar);
             return;
         }
         Profiles.setCurrent(this, id);

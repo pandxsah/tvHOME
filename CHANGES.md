@@ -134,3 +134,15 @@ The pair screen now says why it is asking again (no saved login for this address
 - Canvas Home: the top area of Home becomes a 24 x 12 grid where you place the clock, date and any switched-on widget (weather, trending, photo frame, media server, scenes and so on) anywhere, at any size. App icons below are unchanged. Settings > Quick settings > "Canvas Home (design on phone)" turns it on; "Reset canvas layout" returns to the starting layout.
 - Design Home on your phone: Phone web remote (pair as admin) > Customise > Design Home. Drag to move, drag the corner to resize, add or remove widgets, Save to TV.
 - New /layout route in the phone web remote (admin only, validated, max 16 widgets).
+
+## 1.6.0-beta16: Couch TV features
+
+Ideas and behaviour taken from Couch TV (https://github.com/Seagey/couch-tv, MIT), written again in TV Home's Java.
+
+- Phone remote, Find tab: search a show or film (the same JustWatch search as the TV's Search panel) and tap an app to open it on the TV.
+- Phone remote, Ask: "put on Bluey", "open YouTube", "turn it down". Uses your own API key (Claude, OpenAI or compatible, or a model on a home computer), set on Customise > Assistant (admin) and kept on the TV only. Tools: play, find, open app, volume, keys.
+- Kids mode: one profile only opens the apps you tick (Customise > Kids mode, admin). Leaving that profile or opening TV Home settings asks for a 4 to 8 digit PIN (stored as a salted hash). With the accessibility service on, any other app that opens goes straight back to TV Home.
+- Smart home page on the phone (Customise > Smart home, admin): lights, switches, fans, scenes and scripts, blinds (open/close), air conditioners (temperature, on/off) and sensor readings. Locks, alarms, garages, gates and doors are never listed.
+- Doorbell card: pick a Home Assistant doorbell (event, binary sensor or input boolean) and a camera; when it rings a still of the camera shows at the top right over any app for 30 seconds, refreshed every 2 seconds. Needs the TV Home accessibility service. Stills only.
+- Not added: Matter (needs Google's Matter libraries), and Couch TV's support for Samsung, LG, Roku and other TVs (not needed on this TV).
+- New preference files `kids_mode`, `assistant_secret` and `ha_home` are not in backups.

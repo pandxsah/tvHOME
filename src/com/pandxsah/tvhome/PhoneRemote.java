@@ -441,6 +441,62 @@ final class PhoneRemote {
                 if (error[0] != null) { reply(out, 409, new JSONObject().put("error", error[0]).toString(), keep); return keep; }
                 reply(out, 200, result[0].toString(), keep); return keep;
             }
+            case "/find": {
+                try {
+                    reply(out, 200, PhoneFinder.find(c, hash(token), json.optString("q")).toString(), keep);
+                } catch (IllegalArgumentException e) {
+                    reply(out, 409, new JSONObject().put("error", e.getMessage()).toString(), keep);
+                } catch (Exception e) {
+                    reply(out, 502, "{\"error\":\"Search unavailable, check the TV's internet\"}", keep);
+                }
+                return keep;
+            }
+            case "/play": {
+                if (KidsMode.active(c)) { reply(out, 403, "{\"error\":\"Kids mode is on\"}", keep); return keep; }
+                try {
+                    String note = PhoneFinder.play(c, hash(token), json.optInt("title", -1), json.optInt("offer", -1));
+                    reply(out, 200, new JSONObject().put("note", note).toString(), keep);
+                } catch (IllegalArgumentException e) {
+                    reply(out, 409, new JSONObject().put("error", e.getMessage()).toString(), keep);
+                }
+                return keep;
+            }
+            case "/ask": {
+                if (json.has("config")) {
+                    if (!admin) { reply(out, 403, "{\"error\":\"Pair as admin on the TV to set up the assistant\"}", keep); return keep; }
+                    try { reply(out, 200, Assistant.configure(c, json.getJSONObject("config")).toString(), keep); }
+                    catch (IllegalArgumentException e) { reply(out, 409, new JSONObject().put("error", e.getMessage()).toString(), keep); }
+                    return keep;
+                }
+                try {
+                    reply(out, 200, Assistant.ask(c, hash(token), json.optString("text")).toString(), keep);
+                } catch (IllegalArgumentException e) {
+                    reply(out, 409, new JSONObject().put("error", e.getMessage()).toString(), keep);
+                } catch (Exception e) {
+                    reply(out, 502, new JSONObject().put("error", "Assistant failed: " + e.getMessage()).toString(), keep);
+                }
+                return keep;
+            }
+            case "/kids": {
+                if (!admin) { reply(out, 403, "{\"error\":\"Pair as admin on the TV to set up kids mode\"}", keep); return keep; }
+                try {
+                    reply(out, 200, KidsMode.op(c, json).toString(), keep);
+                } catch (IllegalArgumentException e) {
+                    reply(out, 409, new JSONObject().put("error", e.getMessage()).toString(), keep);
+                }
+                return keep;
+            }
+            case "/home": {
+                if (!admin && !json.optString("op").equals("state")) { reply(out, 403, "{\"error\":\"Pair as admin on the TV to change smart home\"}", keep); return keep; }
+                try {
+                    reply(out, 200, HomeAssistant.op(c, json).toString(), keep);
+                } catch (IllegalArgumentException e) {
+                    reply(out, 409, new JSONObject().put("error", e.getMessage()).toString(), keep);
+                } catch (Exception e) {
+                    reply(out, 502, "{\"error\":\"Home Assistant did not answer\"}", keep);
+                }
+                return keep;
+            }
             case "/command":
                 break;
             default:
@@ -775,6 +831,15 @@ final class PhoneRemote {
         am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
     }
 
+    /** Runs a remote command on the UI thread and waits up to 2 s (for the assistant). Null means done. */
+    static String runCommand(Context c, String command, String app, String extra) {
+        final String[] result = {"TV busy"};
+        CountDownLatch latch = new CountDownLatch(1);
+        UI.post(() -> { try { result[0] = command(c, command, app, extra); } finally { latch.countDown(); } });
+        try { if (!latch.await(2, TimeUnit.SECONDS)) return "TV busy"; } catch (InterruptedException e) { return "TV busy"; }
+        return result[0];
+    }
+
     private static String command(Context c, String command, String app, String extra) {
         MainActivity activity = MainActivity.activeInstance;
         final android.app.Activity top = TvHomeApplication.top;
@@ -834,6 +899,7 @@ final class PhoneRemote {
                 top.dispatchKeyEvent(new android.view.KeyEvent(0, key));
                 top.dispatchKeyEvent(new android.view.KeyEvent(1, key)); return null;
             }
+            if ("launch".equals(command) && !KidsMode.allowed(c, app)) return "Kids mode is on: that app isn't allowed";
             if ("launch".equals(command) && app.matches(PKG)) {
                 Intent intent = c.getPackageManager().getLeanbackLaunchIntentForPackage(app);
                 if (intent == null) return "This app has no TV launcher entry";
@@ -860,7 +926,7 @@ final class PhoneRemote {
         byte[] body = text.getBytes(StandardCharsets.UTF_8);
         out.write(("HTTP/1.1 " + code + " Response\r\nContent-Type: " + type + "\r\nContent-Length: " + body.length
                 + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer"
-                + "\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
+                + "\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://images.justwatch.com; frame-ancestors 'none'; base-uri 'none'"
                 + (keep ? "\r\nConnection: keep-alive\r\nKeep-Alive: timeout=12" : "\r\nConnection: close") + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         out.write(body); out.flush();
     }

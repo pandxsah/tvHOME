@@ -49,7 +49,7 @@ input:focus{border-color:#fff}
 .link{background:none;min-height:40px;color:var(--sub);font-weight:500;font-size:14px;width:100%}
 .hide{display:none!important}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:10px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(14,14,17,.95) 40%);z-index:5}
-nav div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%;max-width:440px;background:var(--card);border-radius:24px;padding:5px}
+nav div{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;max-width:440px;background:var(--card);border-radius:24px;padding:5px}
 nav button{min-height:46px;background:none;font-size:11px;flex-direction:column;gap:2px;border-radius:19px;color:var(--sub)}
 nav button svg{width:21px;height:21px}nav button.cur{background:#fff;color:#0e0e11}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:40px;border-radius:99px;padding:0 14px;font-size:14px}.chips button.on{background:#fff;color:#0e0e11}
@@ -57,6 +57,14 @@ nav button svg{width:21px;height:21px}nav button.cur{background:#fff;color:#0e0e
 .lib{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:14px}.lib:last-child{border:none}
 .lib span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lib small{color:var(--sub)}.lib button{min-height:36px;padding:0 12px;font-size:13px}
 .warn{background:#2c2417;color:#ffe2b8;font-size:13px}
+select{font:inherit;color:var(--text);background:var(--card2);border:none;border-radius:18px;padding:14px 16px;width:100%}
+.hit{display:flex;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line)}.hit:last-child{border:none}
+.hit img{width:64px;height:96px;object-fit:cover;border-radius:10px;background:var(--card2);flex:none}
+.hit b{display:block;font-size:15px}.hit small{color:var(--sub);font-size:12px}
+.hit .chips{margin-top:8px}.hit .chips button{min-height:34px;font-size:13px;padding:0 12px}
+.ha{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}.ha:last-child{border:none}
+.ha span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ha small{color:var(--sub)}
+.ha button{min-height:36px;padding:0 12px;font-size:13px}.ha button.on{background:#fff;color:#0e0e11}
 </style>
 <header><h1>TV Home<small>v__VERSION__</small></h1><span id="pill" class="pill">Not paired</span></header>
 
@@ -106,6 +114,17 @@ nav button svg{width:21px;height:21px}nav button.cur{background:#fff;color:#0e0e
   </div>
  </section>
 
+ <section id="tab-find" class="hide">
+  <div class="card"><h2>Ask</h2>
+   <form id="askForm" class="row" style="grid-template-columns:1fr auto"><input id="askIn" placeholder="Put on Bluey, open YouTube…" autocomplete="off" aria-label="Ask"><button class="solid">Go</button></form>
+   <p id="askOut" class="note">Uses your own AI key. Set it up under Customise, Assistant.</p>
+  </div>
+  <div class="card"><h2>Find a show</h2>
+   <form id="findForm" class="row" style="grid-template-columns:1fr auto"><input id="findIn" placeholder="Show or film" autocomplete="off" aria-label="Find a show"><button class="solid">Find</button></form>
+   <div id="findList"></div>
+  </div>
+ </section>
+
  <section id="tab-apps" class="hide">
   <div class="card"><h2>Apps</h2>
    <button id="load" style="width:100%">Show TV apps</button>
@@ -139,6 +158,30 @@ nav button svg{width:21px;height:21px}nav button.cur{background:#fff;color:#0e0e
  </section>
 
  <section id="tab-custom" class="hide">
+  <div class="card" data-admin><h2>Smart home</h2>
+   <div id="haList"><p class="note">Connect Home Assistant in TV Home settings, then open this page again.</p></div>
+   <div id="haBell" class="hide" style="margin-top:12px">
+    <p class="note">Doorbell card: when this rings, a still of the camera shows at the top right of the TV for 30 seconds.</p>
+    <div class="row r2" style="margin-top:8px"><select id="bellSel"></select><select id="camSel"></select></div>
+    <button id="bellSave" style="width:100%;margin-top:10px">Save doorbell</button>
+   </div>
+  </div>
+  <div class="card" data-admin><h2>Kids mode</h2>
+   <p class="note" style="margin-top:0">One profile only sees the apps you tick. Leaving it, or opening TV Home settings, needs the PIN. Inside an app a child can browse that app, so set up its own kids profile too.</p>
+   <div class="row" style="margin-top:10px"><select id="kidProf"></select><input id="kidPin" inputmode="numeric" maxlength="8" placeholder="PIN, 4 to 8 digits"></div>
+   <div id="kidApps" class="chips" style="margin-top:12px"></div>
+   <div class="row r2" style="margin-top:12px"><button id="kidSave" class="solid">Save</button><button id="kidOff">Turn off</button></div>
+  </div>
+  <div class="card" data-admin><h2>Assistant</h2>
+   <p class="note" style="margin-top:0">Your own API key, kept on the TV only. Each question costs a little on that key.</p>
+   <div class="row" style="margin-top:10px">
+    <select id="aiProv"><option value="anthropic">Claude (Anthropic)</option><option value="openai">OpenAI or compatible</option><option value="local">Model on a home computer</option><option value="off">Off</option></select>
+    <input id="aiKey" type="password" placeholder="API key" autocomplete="off">
+    <input id="aiModel" placeholder="Model (optional)" autocomplete="off">
+    <input id="aiUrl" placeholder="Address (optional, e.g. http://192.168.1.20:11434/v1)" autocomplete="off">
+    <button id="aiSave" class="solid">Save</button>
+   </div>
+  </div>
   <div class="card" data-admin>
    <h2>Design Home</h2>
    <div class="note">Drag a widget to move it, drag its corner to resize, then Save. Only widgets on the canvas appear on the TV.</div>
@@ -181,6 +224,7 @@ nav button svg{width:21px;height:21px}nav button.cur{background:#fff;color:#0e0e
 
 <nav id="nav" class="hide"><div>
  <button data-tab="remote" class="cur"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="5"/><circle cx="12" cy="9" r="2"/></svg>Remote</button>
+ <button data-tab="find"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Find</button>
  <button data-tab="apps"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Apps</button>
  <button data-tab="send"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>Send</button>
  <button data-tab="custom"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Customise</button>
@@ -226,9 +270,66 @@ function bind(root){root.querySelectorAll('[data-c]').forEach(b=>{if(b._b)return
 $('pad2').innerHTML=$('pad1').innerHTML;bind(document);
 
 /* tabs */
-function show(t){tab=t;['remote','apps','send','custom'].forEach(n=>$('tab-'+n).classList.toggle('hide',n!==t));document.querySelectorAll('nav [data-tab]').forEach(b=>b.classList.toggle('cur',b.dataset.tab===t));
- if(t==='send'&&admin)loadLib();if(t==='custom'&&admin){loadSettings();loadDesign()}window.scrollTo(0,0)}
+function show(t){tab=t;['remote','find','apps','send','custom'].forEach(n=>$('tab-'+n).classList.toggle('hide',n!==t));document.querySelectorAll('nav [data-tab]').forEach(b=>b.classList.toggle('cur',b.dataset.tab===t));
+ if(t==='send'&&admin)loadLib();if(t==='custom'&&admin){loadSettings();loadDesign();loadHome();loadKids()}window.scrollTo(0,0)}
 document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+
+
+/* find and play */
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('findForm').onsubmit=async e=>{e.preventDefault();const q=$('findIn').value.trim();if(!q)return;const box=$('findList');box.innerHTML='<p class="note">Searching…</p>';
+ try{const j=await request('/find',{q});box.textContent='';if(!j.titles.length){box.innerHTML='<p class="note">Nothing found.</p>';return}
+  j.titles.forEach(t=>{const d=document.createElement('div');d.className='hit';
+   d.innerHTML=(t.poster?'<img alt="" src="'+esc(t.poster)+'">':'<img alt="">')+'<div style="flex:1;min-width:0"><b>'+esc(t.title)+'</b><small>'+esc([t.year,t.type==='tv'?'Series':'Film'].filter(Boolean).join(' · '))+'</small><div class="chips"></div></div>';
+   const ch=d.querySelector('.chips');
+   if(!t.offers.length)ch.innerHTML='<small>Not streaming in India right now</small>';
+   t.offers.forEach(o=>{const b=document.createElement('button');b.textContent=(o.installed?'▶ ':'')+o.service+(o.kind?' · '+o.kind:'');if(o.installed)b.className='on';
+    b.onclick=async()=>{try{const r=await request('/play',{title:t.i,offer:o.i});toast(r.note||'Opening')}catch(x){fail(x)}};ch.appendChild(b)});
+   box.appendChild(d)})}
+ catch(x){box.textContent='';fail(x)}};
+
+/* assistant */
+$('askForm').onsubmit=async e=>{e.preventDefault();const text=$('askIn').value.trim();if(!text)return;$('askOut').textContent='Thinking…';
+ try{const j=await request('/ask',{text});$('askOut').textContent=j.answer||'Done';$('askIn').value=''}
+ catch(x){$('askOut').textContent=x.message}};
+$('aiSave').onclick=async()=>{try{await request('/ask',{config:{provider:$('aiProv').value,key:$('aiKey').value,model:$('aiModel').value,url:$('aiUrl').value}});$('aiKey').value='';toast('Assistant saved')}catch(x){fail(x)}};
+
+/* smart home */
+async function loadHome(){const box=$('haList');
+ try{const j=await request('/home',{op:'state'});box.textContent='';
+  const bells=[['','No doorbell']],cams=[['','No camera']];
+  j.entities.forEach(e=>{if(['event','binary_sensor','input_boolean'].includes(e.domain))bells.push([e.entity,e.name]);if(e.domain==='camera')cams.push([e.entity,e.name]);
+   if(['event','binary_sensor','camera'].includes(e.domain))return;
+   const r=document.createElement('div');r.className='ha';let html='<span>'+esc(e.name)+'</span>';
+   if(e.domain==='sensor')html+='<small>'+esc(e.state)+' '+esc(e.unit)+'</small>';
+   else if(e.domain==='climate')html+='<small>'+esc(e.current!=null?e.current+'° now · ':'')+esc(e.state)+'</small><button data-t="-">−</button><b>'+esc(e.temp!=null?e.temp+'°':'')+'</b><button data-t="+">+</button><button data-m>'+(e.state==='off'?'On':'Off')+'</button>';
+   else if(e.domain==='cover')html+='<button data-cv="open">Open</button><button data-cv="close">Close</button>';
+   else if(e.domain==='scene'||e.domain==='script')html+='<button data-run>Run</button>';
+   else html+='<button data-tg class="'+(e.state==='on'?'on':'')+'">'+(e.state==='on'?'On':'Off')+'</button>';
+   r.innerHTML=html;
+   const act=async(body)=>{try{await request('/home',Object.assign({entity:e.entity},body));loadHome()}catch(x){fail(x)}};
+   r.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>act({op:'toggle'}));
+   r.querySelectorAll('[data-run]').forEach(b=>b.onclick=()=>act({op:'run'}).then(()=>toast('Done')));
+   r.querySelectorAll('[data-cv]').forEach(b=>b.onclick=()=>act({op:'cover',action:b.dataset.cv}));
+   r.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>act({op:'climate',temp:(Number(e.temp)||24)+(b.dataset.t==='+'?1:-1)}));
+   r.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const modes=e.modes||[];const on=modes.find(m=>m==='cool')||modes.find(m=>m!=='off')||'cool';act({op:'climate',mode:e.state==='off'?on:'off'})});
+   box.appendChild(r)});
+  if(!box.children.length)box.innerHTML='<p class="note">No lights, switches, air conditioners or scenes found.</p>';
+  const fill=(sel,list,cur)=>{sel.textContent='';list.forEach(([v,n])=>{const o=document.createElement('option');o.value=v;o.textContent=n;if(v===cur)o.selected=true;sel.appendChild(o)})};
+  fill($('bellSel'),bells,j.doorbell);fill($('camSel'),cams,j.camera);$('haBell').classList.remove('hide')}
+ catch(x){box.innerHTML='<p class="note">'+esc(x.message)+'</p>';$('haBell').classList.add('hide')}}
+$('bellSave').onclick=async()=>{try{await request('/home',{op:'doorbell',doorbell:$('bellSel').value,camera:$('camSel').value});toast('Doorbell saved')}catch(x){fail(x)}};
+
+/* kids mode */
+let kidPick=new Set();
+async function loadKids(){try{const j=await request('/kids',{op:'state'});const sel=$('kidProf');sel.textContent='';
+ j.profiles.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;if(p.id===j.profile)o.selected=true;sel.appendChild(o)});
+ kidPick=new Set(j.apps);$('kidPin').placeholder=j.hasPin?'PIN (leave empty to keep)':'PIN, 4 to 8 digits';
+ const box=$('kidApps');box.textContent='';j.installed.forEach(a=>{const b=document.createElement('button');b.textContent=a.name;b.classList.toggle('on',kidPick.has(a.package));
+  b.onclick=()=>{kidPick.has(a.package)?kidPick.delete(a.package):kidPick.add(a.package);b.classList.toggle('on',kidPick.has(a.package))};box.appendChild(b)});
+ $('kidOff').classList.toggle('hide',!j.profile)}catch(x){fail(x)}}
+$('kidSave').onclick=async()=>{try{await request('/kids',{op:'set',profile:$('kidProf').value,pin:$('kidPin').value,apps:[...kidPick]});$('kidPin').value='';toast('Kids mode saved');loadKids()}catch(x){fail(x)}};
+$('kidOff').onclick=async()=>{try{await request('/kids',{op:'off'});toast('Kids mode off');loadKids()}catch(x){fail(x)}};
 
 /* apps with icons */
 function render(){const q=$('filter').value.trim().toLowerCase(),box=$('apps');box.textContent='';

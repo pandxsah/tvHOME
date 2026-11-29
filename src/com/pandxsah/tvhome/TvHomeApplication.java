@@ -24,5 +24,6 @@ public final class TvHomeApplication extends android.app.Application {
             @Override public void onActivityDestroyed(android.app.Activity a) { if (top == a) top = null; }
         });
         PhoneRemote.ensure(this);
+        Doorbell.ensure(this);
     }
 }

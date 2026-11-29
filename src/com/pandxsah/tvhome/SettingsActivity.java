@@ -178,6 +178,7 @@ public class SettingsActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Clicks.init(this);
+        if (KidsMode.active(this)) KidsMode.askPin(this, () -> { }, this::finish);
         String lang = getIntent().getStringExtra("lang");
         if (lang != null && !lang.isEmpty()) {
             I18n.setLang(this, lang);
@@ -3041,10 +3042,10 @@ public class SettingsActivity extends Activity {
         section(dispName);
         row(tr("Switch to " + dispName, dispName + " profiline geç"),
                 () -> Profiles.current(this).id.equals(p.id) ? tr("Active", "Etkin") : "›",
-                () -> {
+                () -> KidsMode.askPin(this, () -> {
                     Profiles.setCurrent(this, p.id);
                     closeSubMenu();
-                });
+                }, null));
         row(tr("Rename…", "Yeniden adlandır…"),
                 () -> "›",
                 () -> promptRenamePerson(p, rowIdx));
