@@ -234,33 +234,46 @@ final class Assistant {
 
     private static JSONObject post(String url, JSONObject body, String[] headers) throws Exception {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
-        con.setConnectTimeout(8000);
-        con.setReadTimeout(45000);
-        con.setRequestMethod("POST");
-        con.setDoOutput(true);
-        con.setRequestProperty("Content-Type", "application/json");
-        for (int i = 0; i + 1 < headers.length; i += 2) con.setRequestProperty(headers[i], headers[i + 1]);
         try {
-            try (OutputStream os = con.getOutputStream()) { os.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+            con.setConnectTimeout(8000);
+            con.setReadTimeout(45000);
+            con.setRequestMethod("POST");
+            con.setDoOutput(true);
+            con.setRequestProperty("Content-Type", "application/json");
+            for (int k = 0; k + 1 < headers.length; k += 2) con.setRequestProperty(headers[k], headers[k + 1]);
+            OutputStream os = con.getOutputStream();
+            os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            os.close();
             int code = con.getResponseCode();
-            InputStream in = code / 100 == 2 ? con.getInputStream() : con.getErrorStream();
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            if (in != null) {
-                try {
-                    byte[] b = new byte[8192];
-                    int n;
-                    while ((n = in.read(b)) != -1) { if (bytes.size() + n > 1 << 20) break; bytes.write(b, 0, n); }
-                } finally {
-                    in.close();
-                }
-            }
-            String t = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
-            if (code / 100 != 2) {
-                String msg = t;
-                try { JSONObject e = new JSONObject(t).optJSONObject("error"); if (e != null) msg = e.optString("message", t); } catch (Exception ignored) { }
-                throw new Exception((code == 401 ? "the API key was refused" : "HTTP " + code) + (msg.length() > 160 ? ": " + msg.substring(0, 160) : ": " + msg));
-            }
-            return new JSONObject(t);
-        } finally { con.disconnect(); }
+            String text = readAll(code / 100 == 2 ? con.getInputStream() : con.getErrorStream());
+            if (code / 100 != 2) throw new Exception(errorLine(code, text));
+            return new JSONObject(text);
+        } finally {
+            con.disconnect();
+        }
+    }
+
+    private static String readAll(InputStream in) throws Exception {
+        if (in == null) return "";
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try {
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) != -1 && bytes.size() < (1 << 20)) bytes.write(b, 0, n);
+        } finally {
+            in.close();
+        }
+        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private static String errorLine(int code, String text) {
+        String msg = text;
+        try {
+            JSONObject err = new JSONObject(text).optJSONObject("error");
+            if (err != null) msg = err.optString("message", text);
+        } catch (Exception ignored) {
+        }
+        if (msg.length() > 160) msg = msg.substring(0, 160);
+        return (code == 401 ? "the API key was refused" : "HTTP " + code) + ": " + msg;
     }
 }
