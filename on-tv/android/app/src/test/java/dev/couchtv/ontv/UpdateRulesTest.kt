@@ -37,7 +37,7 @@ class UpdateRulesTest {
     }
 
     @Test fun readsTheLatestReleaseForThisApp() {
-        val f = UpdateRules.read(release("v0.13.6", "couch-tv-home.apk", "couch-tv-ontv.apk", "couch-tv-ontv-watch.apk"), watch = false)
+        val f = UpdateRules.read(release("v0.13.6", "couch-tv-home.apk", "TVHome-phone.apk", "TVHome.apk"), watch = false)
         assertNotNull(f)
         assertEquals("0.13.6", f!!.version)
         assertTrue(f.hasAsset)
@@ -47,14 +47,14 @@ class UpdateRulesTest {
         val home = UpdateRules.read(release("v0.13.7", "couch-tv-home.apk"), watch = false)!!
         assertFalse(UpdateRules.offered(home.version, "0.13.6", home.hasAsset))
         // the watch copy looks for its own file
-        assertTrue(UpdateRules.read(release("v0.13.6", "couch-tv-ontv-watch.apk"), watch = true)!!.hasAsset)
-        assertFalse(UpdateRules.read(release("v0.13.6", "couch-tv-ontv.apk"), watch = true)!!.hasAsset)
+        assertTrue(UpdateRules.read(release("v0.13.6", "TVHome.apk"), watch = true)!!.hasAsset)
+        assertFalse(UpdateRules.read(release("v0.13.6", "TVHome-phone.apk"), watch = true)!!.hasAsset)
     }
 
     @Test fun neverATestBuild() {
-        assertNull(UpdateRules.read(release("v0.14-beta.1", "couch-tv-ontv.apk"), watch = false))
-        assertNull(UpdateRules.read(release("v0.14", "couch-tv-ontv.apk", pre = true), watch = false))
-        assertNull(UpdateRules.read(release("v0.14", "couch-tv-ontv.apk", draft = true), watch = false))
+        assertNull(UpdateRules.read(release("v0.14-beta.1", "TVHome-phone.apk"), watch = false))
+        assertNull(UpdateRules.read(release("v0.14", "TVHome-phone.apk", pre = true), watch = false))
+        assertNull(UpdateRules.read(release("v0.14", "TVHome-phone.apk", draft = true), watch = false))
         assertNull(UpdateRules.read("""{"tag_name":""}""", watch = false))
     }
 
@@ -64,24 +64,24 @@ class UpdateRulesTest {
     private fun full(vararg assets: String) = """{"tag_name":"v0.13.9","name":"couch-tv 0.13.9","prerelease":false,"draft":false,"assets":[${assets.joinToString(",")}]}"""
 
     @Test fun installsOnlyAFileFromThisReleaseWithItsChecks() {
-        val good = "https://github.com/pandxsah/tvHOME/releases/download/v0.13.9/couch-tv-ontv.apk"
-        val f = UpdateRules.read(full(asset("couch-tv-ontv.apk", good)), watch = false)!!
+        val good = "https://github.com/pandxsah/tvHOME/releases/download/v0.13.9/TVHome-phone.apk"
+        val f = UpdateRules.read(full(asset("TVHome-phone.apk", good)), watch = false)!!
         assertEquals(good, f.url)
         assertEquals(sha, f.digest)
         assertEquals(44_412_953L, f.size)
         assertTrue(f.installable)
         // the watch copy takes its own file only
-        val w = UpdateRules.read(full(asset("couch-tv-ontv.apk", good), asset("couch-tv-ontv-watch.apk", good.replace("ontv.apk", "ontv-watch.apk"))), watch = true)!!
-        assertTrue(w.url.endsWith("couch-tv-ontv-watch.apk"))
+        val w = UpdateRules.read(full(asset("TVHome-phone.apk", good), asset("TVHome.apk", good.replace("TVHome-phone.apk", "TVHome.apk"))), watch = true)!!
+        assertTrue(w.url.endsWith("TVHome.apk"))
         // anywhere else, no SHA-256, or no size: nothing to install (the steps instead)
         for (bad in listOf(
-            asset("couch-tv-ontv.apk", "https://example.com/couch-tv-ontv.apk"),
-            asset("couch-tv-ontv.apk", "http://github.com/pandxsah/tvHOME/releases/download/v0.13.9/couch-tv-ontv.apk"),
-            asset("couch-tv-ontv.apk", "https://github.com/someone/couch-tv/releases/download/v0.13.9/couch-tv-ontv.apk"),
-            asset("couch-tv-ontv.apk", "https://github.com/pandxsah/tvHOME/releases/download/../../x/couch-tv-ontv.apk"),
-            asset("couch-tv-ontv.apk", good, digest = ""),
-            asset("couch-tv-ontv.apk", good, digest = "sha256:1234"),
-            asset("couch-tv-ontv.apk", good, size = 0))) {
+            asset("TVHome-phone.apk", "https://example.com/TVHome-phone.apk"),
+            asset("TVHome-phone.apk", "http://github.com/pandxsah/tvHOME/releases/download/v0.13.9/TVHome-phone.apk"),
+            asset("TVHome-phone.apk", "https://github.com/someone/couch-tv/releases/download/v0.13.9/TVHome-phone.apk"),
+            asset("TVHome-phone.apk", "https://github.com/pandxsah/tvHOME/releases/download/../../x/TVHome-phone.apk"),
+            asset("TVHome-phone.apk", good, digest = ""),
+            asset("TVHome-phone.apk", good, digest = "sha256:1234"),
+            asset("TVHome-phone.apk", good, size = 0))) {
             assertFalse(bad, UpdateRules.read(full(bad), watch = false)!!.installable)
         }
     }
@@ -125,13 +125,13 @@ class UpdateRulesTest {
         val phone = UpdateRules.steps(watch = false).joinToString(" ")
         assertTrue(phone.contains("Downloader"))
         assertTrue(phone.contains("8180170"))
-        assertTrue(phone.contains("github.com/pandxsah/tvHOME/releases/latest/download/couch-tv-ontv.apk"))
+        assertTrue(phone.contains("github.com/pandxsah/tvHOME/releases/latest/download/TVHome-phone.apk"))
         assertTrue(UpdateRules.how(false).contains("cannot install an update by itself"))
         assertTrue(phone.contains("If it says App not installed, the TV is usually short of space"))   // a real TCL, 20 Nov 2026
         assertTrue(UpdateRules.steps(watch = false).size <= 8)   // the page shows 8 steps at most
         val computer = UpdateRules.steps(watch = true).joinToString(" ")
         // plain words (WORDING-PROPOSAL-0139 3c): the commands stay behind More help on the TV, not here
-        assertTrue(computer.contains("couch-tv-ontv-watch.apk"))
+        assertTrue(computer.contains("TVHome.apk"))
         assertTrue(computer.contains("couchtv.joshuaseage.com/help/home-button"))
         assertFalse(computer.contains("adb "))
         assertTrue(UpdateRules.how(true).startsWith("This is the Home button version of Couch TV."))
@@ -170,11 +170,11 @@ class UpdateRulesTest {
     // ---------------------------------------------------------------- Matter: one APK, every processor inside
 
     private val dl = "https://github.com/pandxsah/tvHOME/releases/download/v0.14"
-    private val lookalikes = listOf("couch-tv-ontv-arm64-v8a.apk", "couch-tv-ontv-armeabi-v7a.apk", "couch-tv-ontv.apk.sha256",
-        "couch-tv-ontv-watch-arm64-v8a.apk", "couch-tv-ontv.apk.zip", "couch-tv-home.apk", "SHA256SUMS.txt")
+    private val lookalikes = listOf("couch-tv-ontv-arm64-v8a.apk", "couch-tv-ontv-armeabi-v7a.apk", "TVHome-phone.apk.sha256",
+        "couch-tv-ontv-watch-arm64-v8a.apk", "TVHome-phone.apk.zip", "couch-tv-home.apk", "SHA256SUMS.txt")
 
     @Test fun takesExactlyItsOwnFileWhateverElseTheReleaseHas() {
-        val shaOf = mapOf("couch-tv-ontv.apk" to "b".repeat(64), "couch-tv-ontv-watch.apk" to "c".repeat(64))
+        val shaOf = mapOf("TVHome-phone.apk" to "b".repeat(64), "TVHome.apk" to "c".repeat(64))
         fun a(n: String) = asset(n, "$dl/$n", "sha256:" + (shaOf[n] ?: "d".repeat(64)), size = if (n in shaOf) 45_792_606L else 1_000L)
         // lookalikes before and after the real file, in both orders
         for (order in listOf(lookalikes + shaOf.keys, shaOf.keys.toList() + lookalikes, lookalikes.reversed() + shaOf.keys.reversed())) {
@@ -203,28 +203,28 @@ class UpdateRulesTest {
     }
 
     @Test fun theFileMustBeTheOneItsNameSays() {
-        // GitHub's name says couch-tv-ontv.apk but the address is another file: not installed
-        for (url in listOf("$dl/couch-tv-ontv-arm64-v8a.apk", "$dl/couch-tv-ontv-watch.apk", "$dl/xcouch-tv-ontv.apk.zip")) {
-            assertFalse(url, UpdateRules.read(full(asset("couch-tv-ontv.apk", url)), watch = false)!!.installable)
+        // GitHub's name says TVHome-phone.apk but the address is another file: not installed
+        for (url in listOf("$dl/couch-tv-ontv-arm64-v8a.apk", "$dl/TVHome.apk", "$dl/xTVHome-phone.apk.zip")) {
+            assertFalse(url, UpdateRules.read(full(asset("TVHome-phone.apk", url)), watch = false)!!.installable)
         }
-        assertFalse(UpdateRules.read(full(asset("couch-tv-ontv-watch.apk", "$dl/couch-tv-ontv.apk")), watch = true)!!.installable)
+        assertFalse(UpdateRules.read(full(asset("TVHome.apk", "$dl/TVHome-phone.apk")), watch = true)!!.installable)
     }
 
     @Test fun everyWayInKeepsItsName() {
         // the names and the code every path uses: Update now, Make Home open Couch TV, Downloader, Studio
-        assertEquals("couch-tv-ontv.apk", UpdateRules.asset(watch = false))
-        assertEquals("couch-tv-ontv-watch.apk", UpdateRules.asset(watch = true))
+        assertEquals("TVHome-phone.apk", UpdateRules.asset(watch = false))
+        assertEquals("TVHome.apk", UpdateRules.asset(watch = true))
         assertEquals("8180170", UpdateRules.CODE)
         val phone = UpdateRules.steps(watch = false).joinToString(" ")
         assertTrue(phone.contains("Type 8180170"))
-        assertTrue(phone.contains("github.com/pandxsah/tvHOME/releases/latest/download/couch-tv-ontv.apk"))
-        assertTrue(UpdateRules.steps(watch = true).joinToString(" ").contains("couch-tv-ontv-watch.apk"))
+        assertTrue(phone.contains("github.com/pandxsah/tvHOME/releases/latest/download/TVHome-phone.apk"))
+        assertTrue(UpdateRules.steps(watch = true).joinToString(" ").contains("TVHome.apk"))
     }
 
     @Test fun spaceCountsTheLibrariesAndroidUnpacks() {
         // fable NO-GO 21 Nov, 10: the libraries are compressed in the APK, so Android also writes them out
         // on install: 15.7 MB on a 64 bit ARM TV, 8.6 MB on a 32 bit one, on top of 2.5 times the file
-        val apk = 45_792_606L   // couch-tv-ontv.apk with Matter, measured
+        val apk = 45_792_606L   // TVHome-phone.apk with Matter, measured
         assertEquals(apk * 5 / 2 + 15_700_000L, UpdateRules.spaceNeeded(apk, "arm64-v8a"))
         assertEquals(apk * 5 / 2 + 8_600_000L, UpdateRules.spaceNeeded(apk, "armeabi-v7a"))
         assertEquals(apk * 5 / 2 + 2_600_000L, UpdateRules.spaceNeeded(apk, "x86_64"))

@@ -23,8 +23,8 @@ object UpdateRules {
     const val REPO = "pandxsah/tvHOME"   // fork: TV Home 2 releases
     /** Downloader's short code for couch-tv-ontv.apk (the same code the Setup app and couch-tv Studio give). */
     const val CODE = "8180170"
-    const val ASSET = "couch-tv-ontv.apk"
-    const val WATCH_ASSET = "couch-tv-ontv-watch.apk"
+    const val ASSET = "TVHome-phone.apk"   // TV Home 2: never published; releases carry only TVHome.apk (the watch build)
+    const val WATCH_ASSET = "TVHome.apk"
 
     /** The same steps on a phone (the QR code under them). */
     const val HELP_URL = "https://couchtv.joshuaseage.com/help/update-couch-tv/"

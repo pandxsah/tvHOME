@@ -1,7 +1,7 @@
 # TV Home 2 release: builds the app (Couch TV + TV Home extras, app id com.pandxsah.tvhome), signs it with
 # YOUR key and publishes it as a release of the repo this runs in (pandxsah/tvHOME, branch tvhome-2):
-#   TVHome.apk                the watch build, first, so TV Home 1.x's updater picks it and updates in place
-#   couch-tv-ontv.apk, couch-tv-ontv-watch.apk   the names TV Home 2's own updater looks for (UpdateRules)
+#   TVHome.apk only (the watch build): TV Home 1.x's updater and TV Home 2's (UpdateRules.WATCH_ASSET) both take it.
+#   Nothing else goes in a TV Home release.
 #
 # One-time setup (this repo: Settings > Secrets and variables > Actions), the same values as tvHOME:
 #   TVHOME_KEYSTORE_B64   your keystore, base64      TVHOME_KEYSTORE_PASS   its password (alias "tvhome")
@@ -51,13 +51,13 @@ jobs:
           printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/k.keystore"
           BT="$ANDROID_HOME/build-tools/34.0.0"
           mkdir -p out
-          for f in couch-tv-ontv couch-tv-ontv-watch; do
+          for f in couch-tv-ontv-watch; do
             "$BT/apksigner" sign --ks "$RUNNER_TEMP/k.keystore" --ks-key-alias tvhome --ks-pass env:KS_PASS --key-pass env:KS_PASS \
               --out "out/$f.apk" "dist/$f.apk"
             "$BT/apksigner" verify --print-certs "out/$f.apk" | grep -m1 "SHA-256"
           done
           rm -f "$RUNNER_TEMP/k.keystore" out/*.idsig
-          cp out/couch-tv-ontv-watch.apk out/TVHome.apk
+          mv out/couch-tv-ontv-watch.apk out/TVHome.apk
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,10 +67,8 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           case "$GITHUB_REF" in refs/tags/*) [ "${TAG#v}" = "$V" ] || { echo "::error::Tag $TAG does not match versionName $V"; exit 1; } ;; *) TAG="$V" ;; esac
           NOTES="TV Home $V: Couch TV's home with TV Home's extras. Install TVHome.apk (or update from TV Home's settings)."
-          # TVHome.apk first: TV Home 1.x's updater takes the first .apk it finds
           if gh release view "$TAG" > /dev/null 2>&1; then
-            for f in TVHome couch-tv-ontv-watch couch-tv-ontv; do gh release upload "$TAG" "out/$f.apk" --clobber; done
+            gh release upload "$TAG" out/TVHome.apk --clobber
           else
             gh release create "$TAG" out/TVHome.apk --title "TV Home $V" --notes "$NOTES" --target "$GITHUB_SHA"
-            gh release upload "$TAG" out/couch-tv-ontv-watch.apk out/couch-tv-ontv.apk
           fi

@@ -183,8 +183,8 @@ object HomeKeyRules {
 
     /** The computer steps, one per row. A Fire TV has no such menu for the watch: its part is on the help page. */
     fun steps(fireTv: Boolean): List<String> = listOf(
-        "On a computer, download couch-tv-ontv-watch.apk from github.com/${UpdateRules.REPO}/releases/latest.",
-        "Install it over this app with Google's adb tool: adb connect, then adb install -r couch-tv-ontv-watch.apk. Your settings stay.",
+        "On a computer, download ${UpdateRules.WATCH_ASSET} from github.com/${UpdateRules.REPO}/releases/latest.",
+        "Install it over this app with Google's adb tool: adb connect, then adb install -r ${UpdateRules.WATCH_ASSET}. Your settings stay.",
         if (fireTv) "On a Fire TV, switch the watch on with the steps on the help page." else "On the TV: $ACCESSIBILITY, On.",
         "Open Couch TV and press Use as home screen.")
 
