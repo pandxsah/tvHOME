@@ -47,3 +47,12 @@ docs/                      documentation (docs/upstream = original project's doc
 ```
 
 For how the launcher is structured internally, see [docs/upstream/architecture.md](upstream/architecture.md). Package paths in that file refer to the original `com.techgenius.tvoslauncher` layout.
+
+## Building and signing on GitHub
+
+`.github/workflows/release.yml` builds every push (unsigned, as a check). For a release it signs with your key and publishes the APK, so the TV's updater (Settings > Updates) can install it:
+
+1. Once: add the repository secrets `TVHOME_KEYSTORE_B64` (your original `tvhome.keystore`, base64), `TVHOME_KEYSTORE_PASS` and, optionally, `TVHOME_CERT_SHA256` (refuses a build signed with any other key). The top of the workflow file shows how.
+2. Each release: set `version.properties`, then push a matching tag (`git tag 1.6.0-beta16 && git push origin 1.6.0-beta16`), or run the workflow by hand from the Actions tab.
+
+Versions with a `-` (beta, rc) become prereleases. A beta install of TV Home looks at prereleases too; a final install only sees final releases.

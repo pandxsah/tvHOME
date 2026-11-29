@@ -146,3 +146,5 @@ Ideas and behaviour taken from Couch TV (https://github.com/Seagey/couch-tv, MIT
 - Doorbell card: pick a Home Assistant doorbell (event, binary sensor or input boolean) and a camera; when it rings a still of the camera shows at the top right over any app for 30 seconds, refreshed every 2 seconds. Needs the TV Home accessibility service. Stills only.
 - Not added: Matter (needs Google's Matter libraries), and Couch TV's support for Samsung, LG, Roku and other TVs (not needed on this TV).
 - New preference files `kids_mode`, `assistant_secret` and `ha_home` are not in backups.
+- GitHub Actions builds every push and, for a version tag, signs with the owner's key (repository secrets) and publishes the release.
+- Updater: a beta or rc install now also sees newer prereleases (newest by version among the last 15 releases; old tags like 1.6.0_beta_13 are ignored). Final installs still only see final releases.

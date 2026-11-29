@@ -1,0 +1,145 @@
+# Builds TV Home on GitHub and, for a version tag, signs it with YOUR key and publishes it as a release,
+# so the TV's own updater (Settings > Updates) can install it with no PC.
+#
+# One-time setup (Settings > Secrets and variables > Actions > New repository secret), done by the owner:
+#   TVHOME_KEYSTORE_B64   your original tvhome.keystore, base64 encoded
+#                         PowerShell: [Convert]::ToBase64String([IO.File]::ReadAllBytes("tvhome.keystore")) | Set-Clipboard
+#   TVHOME_KEYSTORE_PASS  its password (store and key password are the same, alias "tvhome", as in sign-local.ps1)
+#   TVHOME_CERT_SHA256    optional: the SHA-256 of your signing certificate (apksigner verify --print-certs).
+#                         When set, a build signed with any other key is refused before it is published.
+#
+# Publishing a release: push a tag that matches version.properties, for example
+#   git tag 1.6.0-beta16 && git push origin 1.6.0-beta16
+# or run this workflow by hand (Actions > Build and release > Run workflow) on a branch.
+# A version with a "-" (beta, rc) is published as a prerelease; beta installs of TV Home look at prereleases too.
+# Pushes to branches and pull requests only build and check (unsigned, nothing published).
+
+name: Build and release
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["[0-9]*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Sign and publish the version in version.properties as a release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      ASM_VERSION: "9.7"
+      BUILD_TOOLS: "34.0.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK pieces
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-34" "build-tools;$BUILD_TOOLS" > /dev/null
+          echo "BT=$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_ENV"
+          echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-34/android.jar" >> "$GITHUB_ENV"
+
+      - name: ASM (for the lambda desugarer)
+        run: |
+          mkdir -p .tools
+          for a in asm asm-commons asm-tree asm-analysis; do
+            curl -fsSL -o ".tools/$a-$ASM_VERSION.jar" "https://repo1.maven.org/maven2/org/ow2/asm/$a/$ASM_VERSION/$a-$ASM_VERSION.jar"
+          done
+          echo "ASM=$(ls .tools/asm*-$ASM_VERSION.jar | paste -sd: -)" >> "$GITHUB_ENV"
+
+      - name: Version
+        id: v
+        run: |
+          prop() { grep -E "^$1=" version.properties | head -1 | cut -d= -f2- | tr -d '\r'; }
+          echo "name=$(prop VERSION_NAME)" >> "$GITHUB_OUTPUT"
+          echo "code=$(prop VERSION_CODE)" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "${GITHUB_REF_NAME#v}" != "$(prop VERSION_NAME)" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION_NAME $(prop VERSION_NAME) in version.properties"; exit 1
+          fi
+
+      - name: Build (unsigned)
+        run: |
+          set -euo pipefail
+          B=build; rm -rf $B; mkdir -p $B/gen $B/classes $B/desugared $B/dex $B/tool
+          "$BT/aapt2" compile --dir res -o $B/res.zip
+          "$BT/aapt2" link -o $B/unsigned.apk -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A assets \
+              --java $B/gen --min-sdk-version 26 --target-sdk-version 34 \
+              --version-code "${{ steps.v.outputs.code }}" --version-name "${{ steps.v.outputs.name }}" $B/res.zip
+          javac -nowarn -encoding UTF-8 --release 8 -classpath "$ANDROID_JAR" -d $B/classes $(find src $B/gen -name '*.java')
+          javac -nowarn -cp "$ASM" -d $B/tool tools/desugar/Desugar.java tools/desugar/Verify.java tools/desugar/Resolve.java
+          java -cp "$B/tool:$ASM" Desugar $B/classes $B/desugared
+          java -cp "$B/tool:$ASM" Verify $B/desugared
+          java -cp "$B/tool:$ASM" Resolve $B/desugared
+          "$BT/d8" --release --min-api 26 --lib "$ANDROID_JAR" --output $B/dex $(find $B/desugared -name '*.class')
+          if "$BT/dexdump" -d $B/dex/classes.dex | grep -q invoke-custom; then echo "::error::invoke-custom left in dex"; exit 1; fi
+          cp $B/unsigned.apk $B/base.apk
+          (cd $B/dex && zip -q ../base.apk classes*.dex)
+          "$BT/zipalign" -f 4 $B/base.apk $B/TVHome-unsigned.apk
+          "$BT/aapt2" dump badging $B/TVHome-unsigned.apk | head -1
+
+      - name: Should this run publish?
+        id: pub
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.publish }}" == "true" ]]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sign with your key
+        if: steps.pub.outputs.yes == 'true'
+        env:
+          KS_B64: ${{ secrets.TVHOME_KEYSTORE_B64 }}
+          TVHOME_KEYSTORE_PASS: ${{ secrets.TVHOME_KEYSTORE_PASS }}
+          CERT_SHA256: ${{ secrets.TVHOME_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KS_B64" ] || [ -z "$TVHOME_KEYSTORE_PASS" ]; then
+            echo "::error::Add the TVHOME_KEYSTORE_B64 and TVHOME_KEYSTORE_PASS secrets first (see the top of this file). Nothing was published."; exit 1
+          fi
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/tvhome.keystore"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/tvhome.keystore" --ks-key-alias tvhome \
+              --ks-pass env:TVHOME_KEYSTORE_PASS --key-pass env:TVHOME_KEYSTORE_PASS \
+              --out build/TVHome.apk build/TVHome-unsigned.apk
+          rm -f "$RUNNER_TEMP/tvhome.keystore" build/*.idsig
+          got=$("$BT/apksigner" verify --print-certs build/TVHome.apk | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          echo "Signed with certificate SHA-256 $got"
+          if [ -n "$CERT_SHA256" ] && [ "$(echo "$CERT_SHA256" | tr -d ': ' | tr A-F a-f)" != "$got" ]; then
+            echo "::error::This is not your usual signing key, so the TV would refuse the update. Nothing was published."; exit 1
+          fi
+
+      - name: Publish the release
+        if: steps.pub.outputs.yes == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.v.outputs.name }}
+        run: |
+          set -euo pipefail
+          pre=""; [[ "$NAME" == *-* ]] && pre="--prerelease"
+          notes=$(awk -v v="$NAME" 'index($0,"## "v)==1{f=1;next} /^## /{if(f)exit} f' CHANGES.md)
+          [ -z "$notes" ] && notes="TV Home $NAME"
+          if gh release view "$NAME" > /dev/null 2>&1; then
+            gh release upload "$NAME" build/TVHome.apk --clobber
+          else
+            gh release create "$NAME" build/TVHome.apk --title "TV Home $NAME" --notes "$notes" --target "$GITHUB_SHA" $pre
+          fi
+
+      - name: Keep the unsigned build for checking
+        if: steps.pub.outputs.yes != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TVHome-unsigned-${{ steps.v.outputs.name }}
+          path: build/TVHome-unsigned.apk
+          retention-days: 7

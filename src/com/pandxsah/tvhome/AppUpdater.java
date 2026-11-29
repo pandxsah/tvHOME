@@ -37,6 +37,9 @@ import java.nio.charset.StandardCharsets;
 public final class AppUpdater {
     public static final String GITHUB_API_LATEST =
             "https://api.github.com/repos/pandxsah/tvHOME/releases/latest";
+    /** Recent releases, prereleases included: a beta or rc install also sees newer betas. */
+    public static final String GITHUB_API_LIST =
+            "https://api.github.com/repos/pandxsah/tvHOME/releases?per_page=15";
     public static final String GITHUB_FALLBACK_APK =
             "https://github.com/pandxsah/tvHOME/releases/latest/download/TVHome.apk";
 
@@ -138,7 +141,8 @@ public final class AppUpdater {
         new Thread(() -> {
             HttpURLConnection conn = null;
             try {
-                URL url = new URL(GITHUB_API_LATEST);
+                final boolean onBeta = getCurrentVersion(appCtx).contains("-");
+                URL url = new URL(onBeta ? GITHUB_API_LIST : GITHUB_API_LATEST);
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setConnectTimeout(10000);
@@ -158,7 +162,24 @@ public final class AppUpdater {
                         sb.append(line).append('\n');
                     }
                 }
-                JSONObject json = new JSONObject(sb.toString());
+                JSONObject json;
+                if (onBeta) {
+                    // Newest published release by version, betas and release candidates included.
+                    JSONArray list = new JSONArray(sb.toString());
+                    json = null;
+                    String best = "";
+                    for (int i = 0; i < list.length(); i++) {
+                        JSONObject r = list.optJSONObject(i);
+                        if (r == null || r.optBoolean("draft")) continue;
+                        String v = cleanVersion(r.optString("tag_name", r.optString("name", "")).trim());
+                        // Only plain versions like 1.6.0 or 1.6.0-beta16 (old tags such as 1.6.0_beta_13 would sort wrongly).
+                        if (!v.matches("[0-9]+(\\.[0-9]+){1,3}(-[A-Za-z0-9.]+)?")) continue;
+                        if (json == null || compareVersions(v, best) > 0) { json = r; best = v; }
+                    }
+                    if (json == null) throw new Exception("No releases found");
+                } else {
+                    json = new JSONObject(sb.toString());
+                }
                 String tag = json.optString("tag_name", "").trim();
                 if (tag.isEmpty()) {
                     tag = json.optString("name", "").trim();
