@@ -148,3 +148,15 @@ Ideas and behaviour taken from Couch TV (https://github.com/Seagey/couch-tv, MIT
 - New preference files `kids_mode`, `assistant_secret` and `ha_home` are not in backups.
 - GitHub Actions builds every push and, for a version tag, signs with the owner's key (repository secrets) and publishes the release.
 - Updater: a beta or rc install now also sees newer prereleases (newest by version among the last 15 releases; old tags like 1.6.0_beta_13 are ignored). Final installs still only see final releases.
+
+## 1.7.0: Couch TV looks, docks and icons
+
+Everything in 1.6.0-beta16, plus these from Couch TV (https://github.com/Seagey/couch-tv, MIT), written again in Java:
+
+- Themes (Settings, Look): Night scenes, **OLED Cinema** (pitch black, a softly glowing clock, everything nudged a few pixels every three minutes against burn-in), **Loop** (four silent, seamless video loops behind the glass clock: rain on a window, fireplace, ocean at dusk, drifting clouds with the hills in front of the clock) and Classic.
+- New scenes you can also mix in Look, Scenes: OLED Cinema, the four loops, and **Bing Picture of the Day** (downloaded at most every 6 hours, nothing added to the APK; Night shows until it arrives).
+- Dock style (Settings, Look, Dock): Standard, **Mac-style** (the chosen app grows 1.55x and its neighbours 1.45x, 1.25x and 1.05x in a wave on one line, the rest move aside and the tray grows; the name sits in a bubble above; OK presses the icon in and it hops as the app opens) and **App banners** (each app's wide 16:9 TV banner).
+- Icon style for Settings and More apps: Standard, Line, Solid, Two tone, Colour tile, Glass, Playful (Couch TV's icon set, drawn from its SVGs into `assets/iconstyles`). Android icon packs for apps can be picked on the same page.
+- Glass app icons: each app icon in light glass on a glass tile, its colours back when focused.
+- The loop videos are Couch TV's own (drawn from code, MIT); about 4.8 MB in the APK.
+- Not taken: Couch TV's 4K scene copies (TV Home draws scenes at 1080p, so they would only add 20 MB), its AI demo photos and its Australian channel logos.

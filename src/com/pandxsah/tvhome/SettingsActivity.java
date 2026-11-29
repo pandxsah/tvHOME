@@ -1014,12 +1014,29 @@ public class SettingsActivity extends Activity {
         }
 
         section(tr("LOOK", "GÖRÜNÜM"));
+        String theme = Scenes.getTheme(this);
         choiceRow(
                 tr("Night scenes", "Gece sahneleri"),
                 tr("A big glass clock, scenes taking turns", "Büyük cam saat, sırayla değişen sahneler"),
-                scenesLook,
+                scenesLook && Scenes.THEME_NIGHT.equals(theme),
                 () -> {
-                    Scenes.setLook(this, Scenes.LOOK_SCENES);
+                    Scenes.setTheme(this, Scenes.THEME_NIGHT);
+                    selectSection(LOOK_SCENES, true, 0);
+                });
+        choiceRow(
+                tr("OLED Cinema", "OLED Sinema"),
+                tr("Pitch-black background, a softly glowing clock, burn-in protection", "Simsiyah arka plan, hafif parlayan saat, yanma koruması"),
+                scenesLook && Scenes.THEME_OLED.equals(theme),
+                () -> {
+                    Scenes.setTheme(this, Scenes.THEME_OLED);
+                    selectSection(LOOK_SCENES, true, 0);
+                });
+        choiceRow(
+                tr("Loop", "Döngü"),
+                tr("Rain, fire, ocean and clouds as silent video loops behind the clock", "Saatin arkasında sessiz video döngüleri: yağmur, ateş, okyanus, bulutlar"),
+                scenesLook && Scenes.THEME_LOOP.equals(theme),
+                () -> {
+                    Scenes.setTheme(this, Scenes.THEME_LOOP);
                     selectSection(LOOK_SCENES, true, 0);
                 });
         choiceRow(
@@ -1038,6 +1055,18 @@ public class SettingsActivity extends Activity {
 
         if (scenesLook) {
             section(tr("DOCK", "DOCK"));
+            row(tr("Dock style", "Dock stili"),
+                    () -> Scenes.dockStyleLabel(this) + "  ›",
+                    () -> openSubMenu("dock_style"));
+            row(tr("Icon style", "Simge stili"),
+                    () -> IconStyle.label(this, IconStyle.get(this)) + "  ›",
+                    () -> openSubMenu("icon_style"));
+            row(tr("Glass app icons", "Cam uygulama simgeleri"),
+                    () -> IconStyle.glassApps(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
+                    () -> {
+                        IconStyle.setGlassApps(this, !IconStyle.glassApps(this));
+                        refreshAll();
+                    });
             row(tr("Dock size", "Dock boyutu"),
                     () -> Scenes.dockScaleLabel(this),
                     () -> openSubMenu("dock_size"));
@@ -2391,6 +2420,10 @@ public class SettingsActivity extends Activity {
         if (subId == null) return;
         if ("dock_size".equals(subId)) {
             subMenuDockSize();
+        } else if ("dock_style".equals(subId)) {
+            subMenuDockStyle();
+        } else if ("icon_style".equals(subId)) {
+            subMenuIconStyle();
         } else if ("home_dashboard".equals(subId)) {
             subMenuHomeDashboard();
         } else if ("releases_countries".equals(subId)) {
@@ -2460,6 +2493,46 @@ public class SettingsActivity extends Activity {
             subMenuCytSavedDisabled();
         } else if ("cyt_restore".equals(subId)) {
             subMenuCytRestore();
+        }
+    }
+
+    private void subMenuIconStyle() {
+        mainHeadView.setText(tr("Icon style", "Simge stili"));
+        backSubMenuRow();
+        section(tr("HOW SETTINGS AND MORE APPS ARE DRAWN", "AYARLAR VE DİĞER UYGULAMALAR NASIL ÇİZİLİR"));
+        String cur = IconStyle.get(this);
+        for (String st : IconStyle.STYLES) {
+            choiceRow(IconStyle.label(this, st),
+                    IconStyle.STANDARD.equals(st) ? tr("TV Home's own icons", "TV Home'un kendi simgeleri")
+                            : tr("Couch TV icon set", "Couch TV simge seti"),
+                    cur.equals(st), () -> {
+                        IconStyle.set(this, st);
+                        rebuildMainRows();
+                        showStatusMsg(tr("Icon style: ", "Simge stili: ") + IconStyle.label(this, st));
+                    });
+        }
+        section(tr("APP ICON PACKS", "UYGULAMA SİMGE PAKETLERİ"));
+        row(tr("Icon pack for apps", "Uygulamalar için simge paketi"), () -> IconPacks.selectedLabel(this), () -> IconPacks.settings(this, () -> {
+            rebuildMainRows();
+            showStatusMsg(tr("Icon pack set. Reopen Home to see it.", "Simge paketi ayarlandı. Görmek için Ana ekranı yeniden açın."));
+        }));
+    }
+
+    private void subMenuDockStyle() {
+        mainHeadView.setText(tr("Dock style", "Dock stili"));
+        backSubMenuRow();
+        section(tr("DOCK STYLE", "DOCK STİLİ"));
+        String cur = Scenes.getDockStyle(this);
+        String[][] opts = {
+                {Scenes.DOCK_STANDARD, tr("Standard", "Standart"), tr("Square icons, the focused one lifts with a white ring", "Kare simgeler, seçili olan beyaz halkayla yükselir")},
+                {Scenes.DOCK_MAC, tr("Mac-style", "Mac tarzı"), tr("The chosen app and its neighbours grow in a wave, the name in a bubble above; it hops as it opens", "Seçili uygulama ve komşuları dalga gibi büyür, adı üstte balonda; açılırken zıplar")},
+                {Scenes.DOCK_BANNERS, tr("App banners", "Uygulama afişleri"), tr("Each app's wide TV banner instead of its square icon", "Kare simge yerine her uygulamanın geniş TV afişi")}};
+        for (String[] o : opts) {
+            choiceRow(o[1], o[2], cur.equals(o[0]), () -> {
+                Scenes.setDockStyle(this, o[0]);
+                rebuildMainRows();
+                showStatusMsg(tr("Dock style: ", "Dock stili: ") + o[1]);
+            });
         }
     }
 

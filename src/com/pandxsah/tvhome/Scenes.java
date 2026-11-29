@@ -82,6 +82,10 @@ public final class Scenes {
         public final float dateTopU;
         public final float dateLeftU;
         public final boolean darkDate;
+        /** A looping video played behind the clock (Loop look), or null. The bg is its first frame. */
+        public String loopAsset;
+
+        Spec loop(String asset) { this.loopAsset = asset; return this; }
 
         Spec(String id, String nameEn, String nameTr,
              String bgAsset, String glassAsset, String fgAsset,
@@ -135,8 +139,78 @@ public final class Scenes {
                 "backgrounds/scene-dawn.jpg", "backgrounds/scene-dawn-glass.jpg", "backgrounds/scene-dawn-fg.webp",
                 false, false, false,
                 115f, 200f, 0f,
-                88f, 0f, false)
+                88f, 0f, false),
+        // OLED Cinema (from Couch TV, MIT): pitch black, a softly glowing clock, nudged a few pixels
+        // every few minutes so nothing burns in.
+        new Spec("oled", "OLED Cinema", "OLED Sinema",
+                "backgrounds/scene-oled.jpg", "backgrounds/scene-oled-glass.jpg", null,
+                false, false, false,
+                120f, 205f, 0f,
+                94f, 0f, false),
+        // Loop look (Couch TV's code-drawn ambient loops, MIT): video behind the glass clock.
+        new Spec("loop-rain", "Loop: rain on a window", "Döngü: camda yağmur",
+                "backgrounds/loop-rain.jpg", "backgrounds/loop-rain-glass.jpg", null,
+                false, false, false,
+                110f, 200f, 0f,
+                84f, 0f, false).loop("backgrounds/loop-rain.mp4"),
+        new Spec("loop-fire", "Loop: fireplace", "Döngü: şömine",
+                "backgrounds/loop-fire.jpg", "backgrounds/loop-fire-glass.jpg", null,
+                false, false, false,
+                70f, 190f, 0f,
+                46f, 0f, false).loop("backgrounds/loop-fire.mp4"),
+        new Spec("loop-ocean", "Loop: ocean at dusk", "Döngü: alacakaranlıkta okyanus",
+                "backgrounds/loop-ocean.jpg", "backgrounds/loop-ocean-glass.jpg", null,
+                false, false, false,
+                70f, 190f, 0f,
+                46f, 0f, false).loop("backgrounds/loop-ocean.mp4"),
+        new Spec("loop-clouds", "Loop: drifting clouds", "Döngü: süzülen bulutlar",
+                "backgrounds/loop-clouds.jpg", "backgrounds/loop-clouds-glass.jpg", "backgrounds/loop-clouds-fg.png",
+                false, false, false,
+                86f, 200f, 0f,
+                60f, 0f, false).loop("backgrounds/loop-clouds.mp4"),
+        // Bing Picture of the Day: downloaded once a day (no APK size); Night until it arrives.
+        new Spec("bing", "Bing Picture of the Day", "Bing Günün Resmi",
+                "backgrounds/scene-night.jpg", null, null,
+                false, false, false,
+                68f, 190f, 48f,
+                45f, 52f, false)
     };
+
+    private static final List<java.lang.ref.WeakReference<SceneView>> VIEWS = new ArrayList<>();
+
+    /** Redraws every live scene view from scratch (the Loop video started or stopped). */
+    static void invalidateAllSceneViews() {
+        synchronized (VIEWS) {
+            for (java.util.Iterator<java.lang.ref.WeakReference<SceneView>> it = VIEWS.iterator(); it.hasNext(); ) {
+                SceneView v = it.next().get();
+                if (v == null) { it.remove(); continue; }
+                v.cachedFrameKey = null;
+                v.invalidate();
+            }
+        }
+    }
+
+    public static final String OLED_ID = "oled";
+    public static final String BING_ID = "bing";
+    public static final String[] LOOP_IDS = {"loop-rain", "loop-fire", "loop-ocean", "loop-clouds"};
+
+    /** Theme presets for Settings, Look: which scenes take turns. */
+    public static final String THEME_NIGHT = "night", THEME_OLED = "oled", THEME_LOOP = "loop";
+
+    public static String getTheme(Context c) {
+        List<String> on = getEnabledSceneIdsRaw(c);
+        if (on.size() == 1 && OLED_ID.equals(on.get(0))) return THEME_OLED;
+        boolean allLoops = !on.isEmpty();
+        for (String id : on) allLoops &= id.startsWith("loop-");
+        return allLoops ? THEME_LOOP : THEME_NIGHT;
+    }
+
+    public static void setTheme(Context c, String theme) {
+        String list = THEME_OLED.equals(theme) ? OLED_ID
+                : THEME_LOOP.equals(theme) ? "loop-rain,loop-fire,loop-ocean,loop-clouds"
+                : "night,golden,water,fog,dawn";
+        prefs(c).edit().putString("look_mode", LOOK_SCENES).putString("scene_enabled", list).apply();
+    }
 
     public static final Spec CUSTOM_SPEC = new Spec(
             CUSTOM_ID, "Custom", "Özel",
@@ -832,6 +906,24 @@ public final class Scenes {
     }
 
     /** The small app-name bubble above the focused Night Scenes dock icon. On by default. */
+    /** Dock style (from Couch TV, MIT): standard, mac (magnifying wave) or banners (16:9 app banners). */
+    public static final String DOCK_STANDARD = "standard", DOCK_MAC = "mac", DOCK_BANNERS = "banners";
+
+    public static String getDockStyle(Context c) {
+        String v = prefs(c).getString("dock_style", DOCK_STANDARD);
+        return DOCK_MAC.equals(v) || DOCK_BANNERS.equals(v) ? v : DOCK_STANDARD;
+    }
+
+    public static void setDockStyle(Context c, String style) {
+        prefs(c).edit().putString("dock_style", style).apply();
+    }
+
+    public static String dockStyleLabel(Context c) {
+        String v = getDockStyle(c);
+        return DOCK_MAC.equals(v) ? I18n.s(c, "Mac-style", "Mac tarzı")
+                : DOCK_BANNERS.equals(v) ? I18n.s(c, "App banners", "Uygulama afişleri") : I18n.s(c, "Standard", "Standart");
+    }
+
     public static boolean isDockNamesShown(Context c) {
         return prefs(c).getBoolean("dock_names", true);
     }
@@ -1008,6 +1100,7 @@ public final class Scenes {
 
         public SceneView(Context c) {
             super(c);
+            synchronized (VIEWS) { VIEWS.add(new java.lang.ref.WeakReference<>(this)); }
             bmpPaint.setDither(true);
             clockFillPaint.setStyle(Paint.Style.FILL);
             clockWetPaint.setStyle(Paint.Style.FILL);
@@ -1161,6 +1254,8 @@ public final class Scenes {
         }
 
         private void notifySceneBackdrop() {
+            Spec cur = byId(currentId);
+            LoopVideo.sync(cur != null && !classicClockOnlyMode && !lockScreenMode ? cur.loopAsset : null);
             if (listener != null) {
                 LoadedScene ls = ensureLoaded(currentId);
                 if (ls != null && ls.bg != null && ls.bg != lastNotifiedBg) {
@@ -1174,9 +1269,11 @@ public final class Scenes {
             handler.removeCallbacks(clockTick);
             handler.post(clockTick);
             scheduleNextRotation();
+            notifySceneBackdrop();
         }
 
         public void stop() {
+            LoopVideo.sync(null);
             handler.removeCallbacks(clockTick);
             handler.removeCallbacks(rotateTick);
             if (fadeAnim != null) fadeAnim.cancel();
@@ -1354,6 +1451,20 @@ public final class Scenes {
                 }
                 bakeLoadedGlassFromBg(ls, false);
                 cache.put(id, ls);
+                return ls;
+            }
+            if (BING_ID.equals(base)) {
+                java.io.File f = BingDaily.file(c);
+                long ts = f.exists() ? f.lastModified() : -1L;
+                if (ls != null && ls.bg != null && !ls.bg.isRecycled() && ls.customTs == ts) return ls;
+                if (ls != null) ls.recycle();
+                ls = new LoadedScene(byId(BING_ID));
+                ls.customTs = ts;
+                ls.bg = ts > 0 ? BingDaily.load(f, 1920, 1080) : null;
+                if (ls.bg == null) ls.bg = loadAssetBitmap(c, ALL[0].bgAsset, 1920, 1080);
+                bakeLoadedGlassFromBg(ls, false);
+                cache.put(id, ls);
+                BingDaily.refreshAsync(c, () -> { cache.remove(id); cachedFrameKey = null; notifySceneBackdrop(); invalidate(); });
                 return ls;
             }
             if (ls != null && ls.bg != null && !ls.bg.isRecycled()) return ls;
@@ -1571,7 +1682,7 @@ public final class Scenes {
                             + CustomMedia.getRedditWallpaperTimestamp(ctx, CustomMedia.SCOPE_SCENE) + "|"
                             + (classicWallBmp != null && !classicWallBmp.isRecycled() ? classicWallBmp.getGenerationId() : 0) + "|"
                             + CustomMedia.getCustomLockTimestamp(ctx) + "|"
-                            + buildGreeting(ctx) + "|" + w + "x" + h;
+                            + buildGreeting(ctx) + "|" + w + "x" + h + "|" + LoopVideo.generation();
                     if (!frameKey.equals(cachedFrameKey) || cachedFrameBmp == null
                             || cachedFrameBmp.getWidth() != w || cachedFrameBmp.getHeight() != h) {
                         if (cachedFrameBmp == null || cachedFrameBmp.getWidth() != w || cachedFrameBmp.getHeight() != h) {
@@ -1598,9 +1709,22 @@ public final class Scenes {
             }
 
             Spec sp = ls.spec;
+            // OLED Cinema: move everything a few pixels every three minutes (burn-in protection).
+            boolean oledShift = !classicClockOnlyMode && OLED_ID.equals(sp.id);
+            if (oledShift) {
+                long step = System.currentTimeMillis() / 180_000L;
+                float[] dx = {0f, 6f, 3f, -4f, -6f, 2f};
+                float[] dy = {0f, -3f, 4f, 2f, -4f, 5f};
+                float uu = Math.min(w / 960f, h / 540f);
+                canvas.save();
+                canvas.translate(dx[(int) (step % 6)] * uu, dy[(int) ((step / 6) % 6)] * uu);
+            }
+            // Loop look: while its video plays behind this view, leave the picture out so it shows through.
+            boolean videoBehind = !classicClockOnlyMode && sp.loopAsset != null && LoopVideo.isShowing(sp.loopAsset);
             if (!classicClockOnlyMode) {
                 // 1. Background image (center-crop)
-                drawCenterCrop(canvas, ls.bg, w, h);
+                if (OLED_ID.equals(sp.id)) canvas.drawColor(Color.BLACK);
+                else if (!videoBehind) drawCenterCrop(canvas, ls.bg, w, h);
 
                 // 2. Scene shade gradient
                 if ("water".equals(sp.id)) {
@@ -1616,7 +1740,7 @@ public final class Scenes {
                             new int[]{Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(128, 0, 0, 0)},
                             new float[]{0f, 0.60f, 1f}, Shader.TileMode.CLAMP));
                 }
-                canvas.drawRect(0, 0, w, h, shadePaint);
+                if (!OLED_ID.equals(sp.id)) canvas.drawRect(0, 0, w, h, shadePaint);
             }
 
             // 3. Giant Glass Clock (iPhone Duo / Rounded / Tall Glass)
@@ -1859,6 +1983,7 @@ public final class Scenes {
             }
             canvas.drawText(fullHeader, dateX, dateBaselineY, datePaint);
 
+            if (oledShift) canvas.restore();
             if (layerSave) {
                 canvas.restore();
             }

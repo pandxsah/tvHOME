@@ -611,6 +611,8 @@ public class MainActivity extends Activity {
         }
         root.addView(wallView, match());
 
+        // Loop look: its video plays under the scene view (LoopVideo), which then leaves its picture out.
+        root.addView(LoopVideo.create(this), match());
         sceneHome = new SceneHome(this);
         root.addView(sceneHome.sceneView, match());
 

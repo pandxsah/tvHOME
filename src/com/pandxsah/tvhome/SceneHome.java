@@ -1489,7 +1489,9 @@ final class SceneHome {
             float tileCenterInDock = rowLeft + tile.getLeft() + tile.getWidth() / 2f;
             float dockCenter = dockBox.getWidth() / 2f;
             dockLabel.setTranslationX(tileCenterInDock - dockCenter);
-            dockLabel.setTranslationY(rowTop - dockBox.getPaddingTop());
+            // Mac-style dock: the name bubble sits above the grown icon (1.55x, standing on the dock's line).
+            float lift = Scenes.DOCK_MAC.equals(dockStyle) && moveDockIdx < 0 ? -0.55f * tile.getHeight() : 0f;
+            dockLabel.setTranslationY(rowTop - dockBox.getPaddingTop() + lift);
         };
         if (dockBox != null && dockBox.getWidth() > 0 && tile.getWidth() > 0
                 && !dockBox.isLayoutRequested() && !tile.isLayoutRequested()) {
@@ -1516,9 +1518,15 @@ final class SceneHome {
         int padV = Math.max(dp(6), Math.round(dp(10) * scale));
         dockBox.setPadding(padH, padV, padH, padV);
 
-        int maxDockInnerW = Math.max(tileSize * 4, host.screenW - dp(72) - 2 * padH);
-        int maxColsFit = Math.max(4, (maxDockInnerW + tileGap) / (tileSize + tileGap));
-        int cols = Math.min(12, maxColsFit);
+        dockStyle = Scenes.getDockStyle(host);
+        boolean banners = Scenes.DOCK_BANNERS.equals(dockStyle);
+        // Banner dock: each app's wide 16:9 TV banner, as tall as an icon, six to a row.
+        int tileW = banners ? Math.round(tileSize * 16f / 9f) : tileSize;
+        curTileW = tileW;
+        curTileGap = tileGap;
+        int maxDockInnerW = Math.max(tileW * 4, host.screenW - dp(72) - 2 * padH);
+        int maxColsFit = Math.max(4, (maxDockInnerW + tileGap) / (tileW + tileGap));
+        int cols = Math.min(banners ? 8 : 12, maxColsFit);
         currentDockCols = cols;
 
         // Collect installed apps for Home and Other Apps
@@ -1596,8 +1604,10 @@ final class SceneHome {
                 if (i > 0) rlp.topMargin = tileGap;
                 dockBox.addView(row, rlp);
             }
-            View tile = buildDockTile(dockEntries.get(i), i, tileSize, scale);
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(tileSize, tileSize);
+            MainActivity.AppEntry de = dockEntries.get(i);
+            boolean wide = banners && !GEAR_KEY.equals(de.key) && !MORE_KEY.equals(de.key);
+            View tile = buildDockTile(de, i, tileSize, scale);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(wide ? tileW : tileSize, tileSize);
             if (i % cols != 0) tlp.leftMargin = tileGap;
             row.addView(tile, tlp);
             dockTiles.add(tile);
@@ -1641,13 +1651,31 @@ final class SceneHome {
 
         int glyphSize = Math.max(dp(14), Math.round(dp(26) * scale));
         ImageView iv = new ImageView(host);
-        if (isGear) {
+        // Icon style (Couch TV's icon sets): Settings and More apps drawn in the chosen style.
+        Bitmap styled = isGear ? IconStyle.bitmap(host, "settings") : isMore ? IconStyle.bitmap(host, "more") : null;
+        if (styled != null) {
+            String st = IconStyle.get(host);
+            if (IconStyle.fullTile(st)) {
+                tile.setBackground(null);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                tile.addView(iv, host.match());
+            } else {
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                int g = Math.round(glyphSize * 1.15f);
+                tile.addView(iv, new FrameLayout.LayoutParams(g, g, Gravity.CENTER));
+            }
+            iv.setImageBitmap(styled);
+        } else if (isGear) {
             iv.setScaleType(ImageView.ScaleType.CENTER);
             iv.setImageBitmap(Glyphs.get("gear", glyphSize, 0xEBF4F4F6));
             tile.addView(iv, host.match());
         } else if (isMore) {
             iv.setScaleType(ImageView.ScaleType.CENTER);
             iv.setImageBitmap(Glyphs.get("more", glyphSize, 0xEBF4F4F6));
+            tile.addView(iv, host.match());
+        } else if (Scenes.DOCK_BANNERS.equals(dockStyle) && a.banner != null) {
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            iv.setImageDrawable(a.banner);
             tile.addView(iv, host.match());
         } else {
             boolean hasCustom = CustomMedia.hasCustomAppIcon(host, a.key, a.pkg);
@@ -1670,6 +1698,17 @@ final class SceneHome {
             }
         }
 
+        // Glass app icons: the app's picture in light glass on a glass tile, its colours back when focused.
+        final boolean glassIcon = !isGear && !isMore && IconStyle.glassApps(host);
+        if (glassIcon) {
+            GradientDrawable gbg = new GradientDrawable();
+            gbg.setCornerRadius(rad);
+            gbg.setColor(0x2EFFFFFF);
+            gbg.setStroke(Math.max(1, dp(0.8f)), 0x40FFFFFF);
+            tile.setBackground(gbg);
+            iv.setColorFilter(IconStyle.glassFilter());
+        }
+
         GradientDrawable focusRing = new GradientDrawable();
         focusRing.setCornerRadius(rad);
         focusRing.setColor(Color.TRANSPARENT);
@@ -1681,7 +1720,23 @@ final class SceneHome {
             onDockTileFocusForShelf(v, a, isGear, isMore, popup, has);
             v.setPivotX(v.getWidth() > 0 ? v.getWidth() / 2f : size / 2f);
             v.setPivotY(v.getHeight() > 0 ? v.getHeight() / 2f : size / 2f);
-            v.setForeground(has ? focusRing : null);
+            if (glassIcon) iv.setColorFilter(has ? null : IconStyle.glassFilter());
+            boolean mac = Scenes.DOCK_MAC.equals(dockStyle) && moveDockIdx < 0;
+            // Mac-style dock: no white ring; the size (and the name bubble) shows which app is chosen.
+            v.setForeground(has && !mac ? focusRing : null);
+            if (has && mac) {
+                focusedDockIdx = index;
+                host.prefs.edit().putInt("last_dock_idx", index).apply();
+                updateDockTooltip(v, a.label);
+                applyMacWave(index);
+                return;
+            }
+            if (!has && mac) {
+                overlay.post(() -> {
+                    if (!isAnyDockTileFocused()) { applyMacWave(-1); updateDockTooltip(null, ""); }
+                });
+                return;
+            }
             if (has) {
                 focusedDockIdx = index;
                 host.prefs.edit().putInt("last_dock_idx", index).apply();
@@ -1730,12 +1785,90 @@ final class SceneHome {
         return tile;
     }
 
+    String dockStyle = Scenes.DOCK_STANDARD;
+    int curTileW, curTileGap;
+
+    /**
+     * Mac-style dock (Couch TV's numbers): the focused app grows 1.55x, its neighbours 1.45x, 1.25x and
+     * 1.05x, all standing on the dock's line; the rest of the row moves aside so nothing overlaps, and
+     * the tray grows with them. {@code focus} -1 settles every icon back.
+     */
+    private void applyMacWave(int focus) {
+        if (dockTiles.isEmpty()) return;
+        final float[] wave = {1.55f, 1.45f, 1.25f, 1.05f};
+        int cols = Math.max(1, currentDockCols);
+        int row = focus >= 0 ? focus / cols : -1;
+        int n = dockTiles.size();
+        float[] sc = new float[n];
+        for (int i = 0; i < n; i++) {
+            int d = focus < 0 || i / cols != row ? 99 : Math.abs(i - focus);
+            sc[i] = d < wave.length ? wave[d] : 1f;
+        }
+        float growTotal = 0f;
+        for (int i = 0; i < n; i++) {
+            View t = dockTiles.get(i);
+            int w = t.getWidth() > 0 ? t.getWidth() : curTileW;
+            float shift = 0f;
+            if (focus >= 0 && i / cols == row && i != focus) {
+                int step = i > focus ? 1 : -1;
+                View f = dockTiles.get(focus);
+                int fw = f.getWidth() > 0 ? f.getWidth() : curTileW;
+                shift = (sc[focus] - 1f) * fw / 2f;
+                for (int k = focus + step; k != i; k += step) {
+                    View kt = dockTiles.get(k);
+                    shift += (sc[k] - 1f) * (kt.getWidth() > 0 ? kt.getWidth() : curTileW);
+                }
+                shift += (sc[i] - 1f) * w / 2f;
+                shift *= step;
+            }
+            if (focus >= 0 && i / cols == row) growTotal += (sc[i] - 1f) * w;
+            t.setPivotX(w / 2f);
+            t.setPivotY(t.getHeight() > 0 ? t.getHeight() : w);
+            t.animate().scaleX(sc[i]).scaleY(sc[i]).translationX(shift).translationY(0f)
+                    .setDuration(240).setInterpolator(MAC_EASE).start();
+            t.setElevation(i == focus ? dp(6) : 0f);
+        }
+        if (dockLabel != null) dockLabel.setTranslationZ(dp(12));
+        // The tray grows with the icons (half the extra width on each side).
+        if (dockBox != null) {
+            final int base = Math.max(dp(8), Math.round(dp(13) * Scenes.getDockScaleFactor(host)));
+            final int target = base + Math.round(growTotal / 2f);
+            final int from = dockBox.getPaddingLeft();
+            android.animation.ValueAnimator va = android.animation.ValueAnimator.ofInt(from, target);
+            va.setDuration(240);
+            va.setInterpolator(MAC_EASE);
+            va.addUpdateListener(an -> {
+                int p = (int) an.getAnimatedValue();
+                dockBox.setPadding(p, dockBox.getPaddingTop(), p, dockBox.getPaddingBottom());
+            });
+            va.start();
+        }
+    }
+
+    /** cubic-bezier(0.23, 1, 0.32, 1), Couch TV's dock curve. */
+    static final android.view.animation.Interpolator MAC_EASE =
+            new android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f);
+
+    /** Mac-style dock: OK presses the icon in, then it hops once as the app opens. */
+    private void macHop(View tile) {
+        float s = tile.getScaleX();
+        float hop = -dp(26);
+        tile.animate().cancel();
+        tile.animate().scaleX(s * 0.95f).scaleY(s * 0.95f).setDuration(100).withEndAction(() ->
+                tile.animate().scaleX(s).scaleY(s).translationY(hop).setDuration(200)
+                        .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0.8f, 0.3f, 1f))
+                        .withEndAction(() -> tile.animate().translationY(0f).setDuration(320)
+                                .setInterpolator(new android.view.animation.BounceInterpolator()).start())
+                        .start()).start();
+    }
+
     private boolean isAnyDockTileFocused() {
         View f = host.getCurrentFocus();
         return f != null && dockTiles.contains(f);
     }
 
     private void openDockApp(View tile, MainActivity.AppEntry a) {
+        if (Scenes.DOCK_MAC.equals(dockStyle) && tile != null) macHop(tile);
         if (a.key != null && a.key.startsWith("demo_app:")) {
             for (MainActivity.AppEntry e : host.all.values()) {
                 if (a.pkg != null && a.pkg.equals(e.pkg) && e.launch != null) {
