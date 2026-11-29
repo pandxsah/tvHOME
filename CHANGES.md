@@ -160,3 +160,7 @@ Everything in 1.6.0-beta16, plus these from Couch TV (https://github.com/Seagey/
 - Glass app icons: each app icon in light glass on a glass tile, its colours back when focused.
 - The loop videos are Couch TV's own (drawn from code, MIT); about 4.8 MB in the APK.
 - Not taken: Couch TV's 4K scene copies (TV Home draws scenes at 1080p, so they would only add 20 MB), its AI demo photos and its Australian channel logos.
+
+## 2.1.0: back to TV Home
+
+TV Home 1.7.0 (TV Home's own app, with the Couch TV looks, docks, icons, find and play, assistant, kids mode and smart home added in 1.6.0-beta16 and 1.7.0), released as 2.1.0 so it installs over the experimental 2.0.0 (the Couch TV based build, now dropped). Same app id and key, so it updates in place.
