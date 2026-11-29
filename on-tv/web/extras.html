@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Extras</title>
+<script src="/ontv/shim.js"></script>
+<style>
+  :root { color-scheme: dark; --bg:#0b0b0d; --card:#16161a; --line:#2c2c33; --ink:#f2ead8; --dim:#bdb6a7; --amber:#ffb52e; --bad:#ff7a6b; --good:#7ddc8a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, system-ui, sans-serif; padding: 20px 16px 80px; }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 0 0 6px; }
+  p { color: var(--dim); margin: 6px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 16px 0; }
+  label { display: block; font-size: 14px; color: var(--dim); margin: 12px 0 4px; }
+  input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: #0f0f12; color: var(--ink); font: inherit; }
+  button { display: inline-flex; align-items: center; justify-content: center; margin-top: 12px; min-height: 46px; padding: 12px 16px; border-radius: 12px; border: 0; background: #26262c; color: var(--ink); font: inherit; font-weight: 600; }
+  button.go { background: var(--amber); color: #111; }
+  button.quiet { background: transparent; border: 1px solid var(--line); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; } .row > button { flex: 1; }
+  .ok { color: var(--good); } .bad { color: var(--bad); } .note { font-size: 14px; min-height: 20px; }
+  .code { font: 700 28px ui-monospace, monospace; letter-spacing: 4px; color: var(--amber); }
+  a { color: var(--amber); }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+  .switch input { width: auto; transform: scale(1.4); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Extras</h1>
+  <p>TV Home's features in this Couch TV: the Cinematic screensaver, cricket and football scores, and Stremio / Nuvio in Keep watching.</p>
+
+  <section class="card" id="ss">
+    <h2>Cinematic screensaver</h2>
+    <p>A slow, muted slideshow of your photos and videos when the TV is idle. It uses the photos you sent for the home's scenes, plus anything you add here.</p>
+    <p id="ssCount" class="note"></p>
+    <label for="ssFile">Add photos or videos (up to 400 MB each)</label>
+    <input id="ssFile" type="file" accept="image/*,video/*" multiple>
+    <p id="ssNote" class="note"></p>
+    <div class="row"><button id="ssPreview" class="go">Preview on the TV</button><button id="ssClear" class="quiet">Remove added files</button></div>
+    <p>To use it as the TV's screensaver: on the TV, Settings, Device Preferences (or System), Screen saver, choose <b>Couch TV Cinematic</b>.</p>
+  </section>
+
+  <section class="card" id="sp">
+    <h2>Cricket and football</h2>
+    <p>Scores at the end of the Keep watching row, favourites first, updated every 15 minutes. Each needs your own free key: <a href="https://cricketdata.org" target="_blank" rel="noopener">CricketData</a> (cricket) and <a href="https://www.football-data.org/client/register" target="_blank" rel="noopener">football-data.org</a> (Premier League, Champions League). Keys stay on the TV.</p>
+    <div class="switch"><span>Show scores on the home</span><input id="spOn" type="checkbox"></div>
+    <label for="spCricket">CricketData key <span id="spCricketSet"></span></label>
+    <input id="spCricket" type="password" autocomplete="off" placeholder="Leave empty to keep the saved key">
+    <label for="spFootball">football-data.org key <span id="spFootballSet"></span></label>
+    <input id="spFootball" type="password" autocomplete="off" placeholder="Leave empty to keep the saved key">
+    <label for="spFav">Favourites, separated by commas</label>
+    <input id="spFav" placeholder="India, IPL, Arsenal">
+    <div class="row"><button id="spSave" class="go">Save</button><button id="spRemove" class="quiet">Remove keys</button></div>
+    <p id="spNote" class="note"></p>
+  </section>
+
+  <section class="card" id="cl">
+    <h2>Stremio and Nuvio</h2>
+    <p>What you are watching in Stremio or Nuvio, in the home's Keep watching row. Sign in once on this phone; only a session key is kept on the TV, never your password.</p>
+    <div id="clList"></div>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function api(method, path, body) {
+    return fetch(path, { method: method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || ('error ' + r.status)); return j; }); });
+  }
+  function say(id, text, bad) { var e = $(id); e.textContent = text || ''; e.className = 'note' + (bad ? ' bad' : text ? ' ok' : ''); }
+
+  function load() {
+    api('GET', '/api/extra/state').then(function (j) {
+      $('ssCount').textContent = j.screensaver.total + ' photos and videos ready (' + j.screensaver.own + ' added here).';
+      var s = j.sports;
+      $('spOn').checked = !!s.enabled; $('spFav').value = s.favourites || '';
+      $('spCricketSet').textContent = s.cricket_key ? '(saved)' : '';
+      $('spFootballSet').textContent = s.football_key ? '(saved)' : '';
+      if (s.status) say('spNote', s.status);
+      drawClouds(j.clouds);
+    }, function (e) { say('spNote', e.message, true); });
+  }
+
+  // ---------------- screensaver
+  $('ssFile').onchange = function () {
+    var files = Array.prototype.slice.call(this.files || []), i = 0, input = this;
+    function one() {
+      if (i >= files.length) { say('ssNote', files.length + ' sent.'); input.value = ''; load(); return; }
+      var f = files[i++];
+      say('ssNote', 'Sending ' + f.name + ' (' + i + ' of ' + files.length + ')…');
+      fetch('/api/extra/media?name=' + encodeURIComponent(f.name), { method: 'POST', body: f })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { if (j.ok === false) throw new Error(j.error); one(); }, function (e) { say('ssNote', f.name + ': ' + e.message, true); });
+    }
+    one();
+  };
+  $('ssPreview').onclick = function () { api('POST', '/api/extra/screensaver/preview', {}).then(function () { say('ssNote', 'Playing on the TV. Any key on the remote returns.'); }, function (e) { say('ssNote', e.message, true); }); };
+  $('ssClear').onclick = function () { if (confirm('Remove the photos and videos added here? Your scene photos stay.')) api('POST', '/api/extra/screensaver/clear', {}).then(load); };
+
+  // ---------------- sports
+  $('spSave').onclick = function () {
+    var b = { enabled: $('spOn').checked, favourites: $('spFav').value };
+    if ($('spCricket').value.trim()) b.cricket_key = $('spCricket').value.trim();
+    if ($('spFootball').value.trim()) b.football_key = $('spFootball').value.trim();
+    api('POST', '/api/extra/sports', b).then(function () { $('spCricket').value = ''; $('spFootball').value = ''; say('spNote', 'Saved. Scores show within a few minutes.'); load(); }, function (e) { say('spNote', e.message, true); });
+  };
+  $('spRemove').onclick = function () { api('POST', '/api/extra/sports', { cricket_key: '', football_key: '', enabled: false }).then(function () { say('spNote', 'Keys removed.'); load(); }); };
+
+  // ---------------- Stremio / Nuvio
+  var NAMES = { stremio: 'Stremio', nuvio: 'Nuvio' }, polling = {};
+  function drawClouds(clouds) {
+    var box = $('clList'); box.textContent = '';
+    Object.keys(NAMES).forEach(function (app) {
+      var c = clouds[app] || {}, d = document.createElement('div');
+      d.style.borderTop = '1px solid var(--line)'; d.style.padding = '10px 0';
+      var h = document.createElement('div'); h.className = 'switch';
+      var name = document.createElement('b'); name.textContent = NAMES[app] + (c.signed_in ? ' · signed in' : '');
+      h.appendChild(name);
+      if (c.signed_in) {
+        var tog = document.createElement('input'); tog.type = 'checkbox'; tog.checked = !!c.on; tog.title = 'Show in Keep watching';
+        tog.onchange = function () { api('POST', '/api/extra/cloud/toggle', { app: app, on: tog.checked }); };
+        h.appendChild(tog);
+      }
+      d.appendChild(h);
+      var note = document.createElement('p'); note.className = 'note'; d.appendChild(note);
+      var b = document.createElement('button');
+      b.textContent = c.signed_in ? 'Sign out' : 'Sign in to ' + NAMES[app];
+      b.className = c.signed_in ? 'quiet' : 'go';
+      b.onclick = function () {
+        if (c.signed_in) { api('POST', '/api/extra/cloud/signout', { app: app }).then(load); return; }
+        api('POST', '/api/extra/cloud/start', { app: app }).then(function (j) {
+          note.innerHTML = '';
+          var p = document.createElement('span'); p.textContent = 'Open the link, sign in and approve. Code: ';
+          var code = document.createElement('span'); code.className = 'code'; code.textContent = j.code || '';
+          var a = document.createElement('a'); a.href = j.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open ' + NAMES[app] + ' sign-in';
+          note.appendChild(p); note.appendChild(code); note.appendChild(document.createElement('br')); note.appendChild(a);
+          clearInterval(polling[app]);
+          polling[app] = setInterval(function () {
+            api('POST', '/api/extra/cloud/poll', { app: app }).then(function (r) {
+              if (r.done) { clearInterval(polling[app]); load(); }
+            }, function (e) { clearInterval(polling[app]); note.textContent = e.message; });
+          }, 4000);
+        }, function (e) { note.textContent = e.message; });
+      };
+      d.appendChild(b);
+      box.appendChild(d);
+    });
+  }
+
+  if (window.couchTv && window.couchTv.token()) load(); else setTimeout(load, 300);
+})();
+</script>
+</body>
+</html>
