@@ -8,8 +8,9 @@
 #   TVHOME_CERT_SHA256    optional: the SHA-256 of your signing certificate (apksigner verify --print-certs).
 #                         When set, a build signed with any other key is refused before it is published.
 #
-# Publishing a release: push a tag that matches version.properties, for example
-#   git tag 1.6.0-beta16 && git push origin 1.6.0-beta16
+# Publishing a release (the usual way): on GitHub, Releases > Draft a new release, type a NEW tag such as 2.4 (target: main),
+# press Publish. This workflow then builds that tag, signs the APK with your key and attaches TVHome.apk to the SAME release.
+# Also works with: git tag 2.4 && git push origin 2.4   (it then creates the release itself).
 # or run this workflow by hand (Actions > Build and release > Run workflow) on a branch.
 # A version with a "-" (beta, rc) is published as a prerelease; beta installs of TV Home look at prereleases too.
 # Pushes to branches and pull requests only build and check (unsigned, nothing published).
@@ -19,7 +20,7 @@ name: Build and release
 on:
   push:
     branches: ["**"]
-    tags: ["[0-9]*"]
+    tags: ["[0-9]*", "v[0-9]*"]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -30,6 +31,11 @@ on:
 
 permissions:
   contents: write
+
+# A release creates its tag and may start more than one run; run them one after another, never at the same time.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -140,13 +146,20 @@ jobs:
           NAME: ${{ steps.v.outputs.name }}
         run: |
           set -euo pipefail
+          # The release is found by the tag you created (2.4 or v2.4), so the APK lands on that same release.
+          TAG="$NAME"; [[ "$GITHUB_REF" == refs/tags/* ]] && TAG="$GITHUB_REF_NAME"
           pre=""; [[ "$NAME" == *-* ]] && pre="--prerelease"
           notes=$(awk -v v="$NAME" 'index($0,"## "v)==1{f=1;next} /^## /{if(f)exit} f' CHANGES.md)
           [ -z "$notes" ] && notes="TV Home $NAME"
-          if gh release view "$NAME" > /dev/null 2>&1; then
-            gh release upload "$NAME" build/TVHome.apk --clobber
+          found=0
+          for i in 1 2 3 4 5 6; do
+            if gh release view "$TAG" > /dev/null 2>&1; then found=1; break; fi
+            [[ "$GITHUB_REF" == refs/tags/* ]] && sleep 10 || break
+          done
+          if [ "$found" = 1 ]; then
+            gh release upload "$TAG" build/TVHome.apk --clobber
           else
-            gh release create "$NAME" build/TVHome.apk --title "TV Home $NAME" --notes "$notes" --target "$GITHUB_SHA" $pre
+            gh release create "$TAG" build/TVHome.apk --title "TV Home $NAME" --notes "$notes" --target "$GITHUB_SHA" $pre
           fi
 
       - name: Keep the unsigned build for checking
