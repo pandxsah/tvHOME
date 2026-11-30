@@ -161,6 +161,12 @@ Everything in 1.6.0-beta16, plus these from Couch TV (https://github.com/Seagey/
 - The loop videos are Couch TV's own (drawn from code, MIT); about 4.8 MB in the APK.
 - Not taken: Couch TV's 4K scene copies (TV Home draws scenes at 1080p, so they would only add 20 MB), its AI demo photos and its Australian channel logos.
 
+## 2.4.1: Continue Watching pictures
+
+- **Continue Watching thumbnails:** when an app (JioHotstar and others) supplies several pictures, TV Home now tries each in turn instead of only the first, which may be unreadable.
+- **No more black boxes:** a card with no loadable picture shows the app's icon instead.
+- Pictures that cannot be loaded are written to the log (tag `TVHomeArt`, host only) so the cause can be traced.
+
 ## 2.4: startup animation removed
 
 - **Removed the TV Home welcome animation** (and its two Settings rows). The TV was slow and stuck while booting; the Home screen now appears straight away.

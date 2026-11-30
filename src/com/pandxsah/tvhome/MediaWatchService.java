@@ -799,7 +799,14 @@ public class MediaWatchService extends NotificationListenerService {
             String thumbUri = colStr(cur, "thumbnail_uri");
             String posterUri = colStr(cur, "poster_art_uri");
             String logoUri = colStr(cur, "logo_uri");
-            String art = !thumbUri.isEmpty() ? thumbUri : (!posterUri.isEmpty() ? posterUri : logoUri);
+            // Keep every picture the app gave us, best first; the loader tries them in turn (the first may be unreadable).
+            StringBuilder artSb = new StringBuilder();
+            for (String u : new String[]{thumbUri, posterUri, logoUri}) {
+                if (u.isEmpty() || artSb.indexOf(u) >= 0) continue;
+                if (artSb.length() > 0) artSb.append('\n');
+                artSb.append(u);
+            }
+            String art = artSb.toString();
 
             String intentUri = colStr(cur, "intent_uri");
             if (intentUri.isEmpty()) intentUri = colStr(cur, "preview_video_uri");

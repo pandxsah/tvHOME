@@ -1053,6 +1053,8 @@ final class SceneHome {
                         d.thumb = bmp;
                         host.handler.post(() -> {
                             if (thumbIv.isAttachedToWindow()) {
+                                thumbIv.setPadding(0, 0, 0, 0);
+                                thumbIv.setScaleType(ImageView.ScaleType.CENTER_CROP);
                                 thumbIv.setImageBitmap(bmp);
                             }
                         });
@@ -1104,7 +1106,18 @@ final class SceneHome {
         thumb.setOutlineProvider(host.roundedOutline(new float[]{dp(8.5f)}));
         thumb.setClipToOutline(true);
         thumb.setTag(WATCH_THUMB);
-        if (d.thumb != null) thumb.setImageBitmap(d.thumb);
+        if (d.thumb != null) {
+            thumb.setImageBitmap(d.thumb);
+        } else {
+            // No picture (yet, or the app gave none we can read): show the app's icon instead of a black box.
+            try {
+                thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                int ipad = Math.round(th * 0.2f);
+                thumb.setPadding(ipad, ipad, ipad, ipad);
+                thumb.setImageDrawable(host.getPackageManager().getApplicationIcon(d.pkg));
+            } catch (Throwable ignored) {
+            }
+        }
         card.addView(thumb, new LinearLayout.LayoutParams(tw, th));
 
         // Right text column + progress bar

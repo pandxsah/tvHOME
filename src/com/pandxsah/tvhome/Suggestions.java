@@ -651,6 +651,16 @@ final class Suggestions {
     /** TMDB / TvProvider / Continue Watching image, cached on disk, decoded no larger than maxWidth. */
     static Bitmap image(Context c, String path, String size, int maxWidth) {
         if (path == null || path.isEmpty()) return null;
+        // Several candidates joined by newlines (thumbnail, poster, logo): the first one that loads wins.
+        if (path.indexOf('\n') >= 0) {
+            for (String one : path.split("\n")) {
+                if (one.trim().isEmpty()) continue;
+                Bitmap b = image(c, one.trim(), size, maxWidth);
+                if (b != null) return b;
+                try { android.util.Log.w("TVHomeArt", "no picture from " + Uri.parse(one.trim()).getScheme() + "://" + Uri.parse(one.trim()).getHost()); } catch (Throwable ignored) { }
+            }
+            return null;
+        }
         if (path.startsWith("file://")) {
             path = Uri.parse(path).getPath();
             if (path == null || path.isEmpty()) return null;
