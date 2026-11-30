@@ -1673,9 +1673,9 @@ public class SettingsActivity extends Activity {
                 this::showVolumeFixModeSelectorDialog);
 
         section(tr("BUTTON REMAPPING", "DÜĞME YENİDEN EŞLEME"));
-        row(tr("Add new button to remap", "Yeniden eşlemek için yeni düğme ekle"),
-                () -> "＋",
-                () -> ButtonMapper.showCaptureAndConfigureDialog(this, this::rebuildMainRows));
+        row(tr("Open virtual remote", "Sanal kumandayı aç"),
+                () -> tr("Press a button to set it up ›", "Ayarlamak için bir tuşa basın ›"),
+                () -> startActivity(new Intent(this, ButtonMapActivity.class)));
 
         List<Integer> mappedKeys = ButtonMapper.getMappedKeys(this);
         if (!mappedKeys.isEmpty()) {

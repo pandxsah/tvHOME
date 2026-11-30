@@ -122,6 +122,10 @@ public final class ButtonMapper {
     }
 
     public static volatile KeyCaptureListener captureListener;
+
+    /** 2.5: the virtual-remote screen is open. While it is, remaps do not run; buttons go to it when it is ready for one. */
+    public static volatile boolean screenOpen, screenArmed;
+    public static volatile KeyCaptureListener screenListener;
     private static volatile java.lang.ref.WeakReference<AlertDialog> captureDialogRef;
 
     private ButtonMapper() { }
@@ -538,6 +542,16 @@ public final class ButtonMapper {
             case KeyEvent.KEYCODE_VOLUME_DOWN:
             case KeyEvent.KEYCODE_VOLUME_MUTE:
                 return false;
+        }
+
+        // The virtual remote screen takes every remappable button (and stops remaps running meanwhile).
+        if (screenOpen) {
+            KeyCaptureListener sl = screenListener;
+            if (sl != null && screenArmed && isCapturableKey(code)) {
+                if (action == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0) MAIN.post(() -> sl.onKeyCaptured(code));
+                return true;
+            }
+            return false;
         }
 
         // Home button fix (off by default): intercept KEYCODE_HOME via Accessibility to launch TV Home

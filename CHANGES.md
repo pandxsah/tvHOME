@@ -161,6 +161,13 @@ Everything in 1.6.0-beta16, plus these from Couch TV (https://github.com/Seagey/
 - The loop videos are Couch TV's own (drawn from code, MIT); about 4.8 MB in the APK.
 - Not taken: Couch TV's 4K scene copies (TV Home draws scenes at 1080p, so they would only add 20 MB), its AI demo photos and its Australian channel logos.
 
+## 2.6: virtual remote for the Button mapper
+
+- **Settings, Remote and smart home, Button mapper, Open virtual remote:** a remote is drawn on the TV. Press any button on your real remote and the settings for it open (what 1, 2 or 3 presses do). Mapped buttons are listed on the right.
+- **Exit:** only Back pressed three times leaves the screen. While it is open, existing remaps do not run, so a mapped button can be changed safely.
+- Arrow keys, OK, volume and power keep their normal job and cannot be remapped (the screen says so when you press one).
+- Buttons the TV hands to the accessibility service (Home, app buttons) need the Button Mapper accessibility service switched on.
+
 ## 2.5: shorter Settings
 
 Settings goes from 13 sections to 8. Every row is kept; only its place changed.

@@ -93,6 +93,8 @@
         </activity>
 
         <receiver android:name=".SleepReceiver" android:exported="false" />
+        <activity android:name=".ButtonMapActivity" android:exported="false"
+            android:screenOrientation="landscape" android:excludeFromRecents="true" />
         <activity android:name=".BedsideActivity" android:exported="false"
             android:screenOrientation="landscape" android:excludeFromRecents="true" />
         <activity android:name=".CinematicActivity" android:exported="false"
