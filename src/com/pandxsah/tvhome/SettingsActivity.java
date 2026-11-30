@@ -74,20 +74,16 @@ public class SettingsActivity extends Activity {
             DOCK_ICONS = "Dock and icons",
             WIDGETS = "Widgets",
             SMART = "Remote and smart home",
-            SCREENSAVER = "Screensaver and startup";
+            SCREENSAVER = "Screensaver and startup",
+            HOME_SEC = "Home screen";
 
     private static final String[][] SIDEBAR_SECTIONS = {
         {LOOK_SCENES, "scene"},
-        {DOCK_ICONS, "controls"},
-        {WIDGETS, "shelf"},
-        {WEATHER, "cloud"},
-        {APPS, "apps"},
+        {HOME_SEC, "shelf"},
         {PROFILES, "person"},
         {SMART, "house"},
         {SCREENSAVER, "present"},
         {CONTROL_PANEL, "sliders"},
-        {BUTTON_MAPPER, "remote"},
-        {LANGUAGE, "globe"},
         {ADVANCED, "shield"},
         {ABOUT, "info"}
     };
@@ -154,6 +150,18 @@ public class SettingsActivity extends Activity {
     private int cytManualPage = 0;
 
     private String resolvePageExtra(String pg) {
+        String r = resolvePageExtraRaw(pg);
+        // 2.5: old section names land on the section that now holds them
+        switch (r) {
+            case DOCK_ICONS: case WEATHER: case LOCATION: return LOOK_SCENES;
+            case WIDGETS: case APPS: return HOME_SEC;
+            case BUTTON_MAPPER: return SMART;
+            case LANGUAGE: case UPDATES: case QUICK: return ADVANCED;
+            default: return r;
+        }
+    }
+
+    private String resolvePageExtraRaw(String pg) {
         if (pg == null || pg.isEmpty()) return LOOK_SCENES;
         if (INPUTS.equals(pg) || "cp".equalsIgnoreCase(pg) || "control_panel".equalsIgnoreCase(pg)) {
             return CONTROL_PANEL;
@@ -252,11 +260,12 @@ public class SettingsActivity extends Activity {
 
     private String sectionTitle(String sec) {
         switch (sec) {
-            case LOOK_SCENES: return tr("Look and scenes", "Görünüm ve sahneler");
+            case LOOK_SCENES: return tr("Look", "Görünüm");
+            case HOME_SEC: return tr("Home", "Ana ekran");
             case DOCK_ICONS: return tr("Dock and icons", "Dock ve simgeler");
             case WIDGETS: return tr("Widgets", "Widget'lar");
             case SMART: return tr("Remote and smart home", "Kumanda ve akıllı ev");
-            case SCREENSAVER: return tr("Screensaver and startup", "Ekran koruyucu ve açılış");
+            case SCREENSAVER: return tr("Screensaver and clock", "Ekran koruyucu ve saat");
             case LOCATION:
             case WEATHER: return tr("Weather and location", "Hava durumu ve konum");
             case APPS: return tr("Apps", "Uygulamalar");
@@ -717,7 +726,7 @@ public class SettingsActivity extends Activity {
         } else if (!inRows) {
             hintView.setText(tr("Up and down to browse, OK to change, Back to close",
                     "Gezinmek için Yukarı ve Aşağı, değiştirmek için OK, kapatmak için Geri"));
-        } else if (APPS.equals(currentSection) && showingHiddenApps) {
+        } else if (HOME_SEC.equals(currentSection) && showingHiddenApps) {
             hintView.setText(tr("OK to open  ·  Hold OK to restore  ·  Back to go back",
                     "Açmak için OK  ·  Geri yüklemek için OK'e basılı tutun  ·  Dönmek için Geri"));
         } else if (movableRow) {
@@ -838,46 +847,36 @@ public class SettingsActivity extends Activity {
                 renderSubMenu(activeSubMenu);
             } else {
                 switch (currentSection) {
-                    case LANGUAGE:
-                        pageLanguage();
-                        break;
-                    case LOCATION:
-                    case WEATHER:
-                        pageWeather();
-                        break;
                     case LOOK_SCENES:
                         pageLookAndScenes();
+                        pageDockIcons();
+                        pageWeather();
                         break;
-                    case APPS:
-                        pageApps();
+                    case HOME_SEC:
+                        if (showingHiddenApps) {
+                            pageApps();
+                        } else {
+                            pageHomeLayout();
+                            pageWidgets();
+                            section(tr("APPS", "UYGULAMALAR"));
+                            pageApps();
+                        }
                         break;
                     case PROFILES:
                         pageProfiles();
                         break;
-                    case CONTROL_PANEL:
-                        pageControlPanel();
-                        break;
-                    case BUTTON_MAPPER:
-                        pageButtonMapper();
-                        break;
-                    case QUICK:
-                    case UPDATES:
-                        pageAdvanced();
-                        break;
-                    case DOCK_ICONS:
-                        pageDockIcons();
-                        break;
-                    case WIDGETS:
-                        pageWidgets();
-                        break;
                     case SMART:
                         pageSmart();
+                        pageButtonMapper();
                         break;
                     case SCREENSAVER:
                         pageScreensaver();
                         break;
+                    case CONTROL_PANEL:
+                        pageControlPanel();
+                        break;
                     case ADVANCED:
-                        pageAdvanced();
+                        pageSystem();
                         break;
                     case ABOUT:
                     default:
@@ -917,7 +916,8 @@ public class SettingsActivity extends Activity {
                     () -> {
                         I18n.setLang(this, code);
                         updateSidebarTranslations();
-                        selectSection(LANGUAGE, true, idx);
+                        rebuildMainRows();
+                        focusRowAtIndex(idx + 1);
                     });
         }
         infoNote(tr("Changes the words on the home screen, date, weather and settings.",
@@ -988,9 +988,8 @@ public class SettingsActivity extends Activity {
      * - Clock: 12 hour / 24 hour
      * - CLASSIC BACKGROUND: Couch-TV photos & ambient themes
      */
-    void pageLookAndScenes() {
-        boolean scenesLook = Scenes.isScenesLook(this);
-
+    /** 2.5: the Home layout rows (customize, Games mode, backdrop), now under Home. */
+    void pageHomeLayout() {
         section(tr("HOME SCREEN", "ANA EKRAN"));
         row(tr("Customize home screen", "Ana ekranı özelleştir"),
                 () -> "›",
@@ -1023,6 +1022,11 @@ public class SettingsActivity extends Activity {
                     showStatusMsg(next ? tr("Backdrop on. Open Home to see it.", "Açık. Ana ekranda görün.")
                             : tr("Backdrop off.", "Kapalı."));
                 });
+
+    }
+
+    void pageLookAndScenes() {
+        boolean scenesLook = Scenes.isScenesLook(this);
 
         section(tr("SCREEN DIMMING", "EKRAN KARARTMA"));
         for (int lvl = Dimmer.OFF; lvl <= Dimmer.AUTO; lvl++) {
@@ -1830,28 +1834,6 @@ public class SettingsActivity extends Activity {
                 () -> "›",
                 () -> Suggestions.start(this, new Intent(Settings.ACTION_SETTINGS)));
 
-        section(tr("ADB & SECURITY MODE", "ADB VE GÜVENLİK MODU"));
-        twoLineRow(tr("ADB operating mode", "ADB çalışma modu"),
-                () -> LocalAdb.getAdbModeLabel(this),
-                this::showAdbModeSelectorDialog);
-        row(tr("ADB connection status", "ADB bağlantı durumu"),
-                () -> LocalAdb.getStatusLabel(this),
-                this::pairOrRepairAdb);
-        row(tr("Pair / Repair ADB connection", "ADB bağlantısını eşleştir / onar"),
-                () -> LocalAdb.isPaired(this) ? tr("Repair", "Onar") : tr("Pair now", "Şimdi eşleştir"),
-                this::pairOrRepairAdb);
-        row(tr("Turn On / Off ADB", "ADB'yi Aç / Kapat"),
-                () -> (LocalAdb.isAdbSettingEnabled(this) || LocalAdb.portReachable)
-                        ? tr("On", "Açık")
-                        : tr("Off", "Kapalı"),
-                this::toggleAdbPort);
-        row(tr("Check permissions", "İzinleri kontrol et"),
-                this::permissionsSummaryCount,
-                () -> openSubMenu("check_permissions"));
-        row(tr("Remove / revoke all permissions", "Tüm izinleri kaldır / geri al"),
-                () -> tr("Revoke ›", "Kaldır ›"),
-                this::confirmRevokeAllPermissions);
-
         section(tr("STARTUP & KEEP ALIVE", "BAŞLANGIÇ VE KEEP ALIVE"));
         row(tr("Launch automatically on system boot", "Sistem açılışında otomatik başlat"),
                 () -> com.pandxsah.tvhome.present.BootReceiver.isLaunchOnBootEnabled(this) ? tr("On", "Açık") : tr("Off", "Kapalı"),
@@ -1884,6 +1866,58 @@ public class SettingsActivity extends Activity {
         infoNote(tr("Security Note: Keep Alive is enabled by default. In Secure Mode, TV Home uses WRITE_SECURE_SETTINGS to restore Accessibility directly in-process without touching ADB (even if ADB is enabled on the TV). In Persistent ADB Mode, Keep Alive can also use Local ADB on port 5555.",
                 "Güvenlik Notu: Keep Alive varsayılan olarak açıktır. Güvenli Mod'da TV Home, ADB'yi hiç kullanmadan (TV'de ADB açık olsa bile) Erişilebilirliği doğrudan WRITE_SECURE_SETTINGS ile onarır. Kalıcı ADB Modu'nda ise port 5555 üzerinden yerel ADB'yi de kullanabilir."));
 
+        row(tr("ADB and security", "ADB ve güvenlik"), () -> "›", () -> openSubMenu("adv_security"));
+        row(tr("CleanYourTV (beta)", "CleanYourTV (beta)"), () -> "›", () -> openSubMenu("adv_cyt"));
+
+        // Expensive PackageManager scans (launchers, debloat status) run off the UI thread so the
+        // page's first frames aren't blocked; rows show "…" until the values arrive.
+        loadAdvancedSummariesAsync();
+        if (LocalAdb.getAdbMode(this) == LocalAdb.ADB_MODE_PERSISTENT) {
+            LocalAdb.probePortAsync(this, () -> runOnUiThread(() -> {
+                if (!isFinishing()) refreshAll();
+            }));
+        } else {
+            LocalAdb.portReachable = false;
+        }
+    }
+
+    private void subMenuAdvSecurity() {
+        mainHeadView.setText(tr("ADB and security", "ADB ve güvenlik"));
+        backSubMenuRow();
+        section(tr("ADB & SECURITY MODE", "ADB VE GÜVENLİK MODU"));
+        twoLineRow(tr("ADB operating mode", "ADB çalışma modu"),
+                () -> LocalAdb.getAdbModeLabel(this),
+                this::showAdbModeSelectorDialog);
+        row(tr("ADB connection status", "ADB bağlantı durumu"),
+                () -> LocalAdb.getStatusLabel(this),
+                this::pairOrRepairAdb);
+        row(tr("Pair / Repair ADB connection", "ADB bağlantısını eşleştir / onar"),
+                () -> LocalAdb.isPaired(this) ? tr("Repair", "Onar") : tr("Pair now", "Şimdi eşleştir"),
+                this::pairOrRepairAdb);
+        row(tr("Turn On / Off ADB", "ADB'yi Aç / Kapat"),
+                () -> (LocalAdb.isAdbSettingEnabled(this) || LocalAdb.portReachable)
+                        ? tr("On", "Açık")
+                        : tr("Off", "Kapalı"),
+                this::toggleAdbPort);
+        row(tr("Check permissions", "İzinleri kontrol et"),
+                this::permissionsSummaryCount,
+                () -> openSubMenu("check_permissions"));
+        row(tr("Remove / revoke all permissions", "Tüm izinleri kaldır / geri al"),
+                () -> tr("Revoke ›", "Kaldır ›"),
+                this::confirmRevokeAllPermissions);
+
+        if (LocalAdb.getAdbMode(this) == LocalAdb.ADB_MODE_PERSISTENT) {
+            LocalAdb.probePortAsync(this, () -> runOnUiThread(() -> {
+                if (!isFinishing()) refreshAll();
+            }));
+        } else {
+            LocalAdb.portReachable = false;
+        }
+    }
+
+    private void subMenuAdvCyt() {
+        mainHeadView.setText(tr("CleanYourTV (beta)", "CleanYourTV (beta)"));
+        backSubMenuRow();
         section(tr("CLEANYOURTV (BETA)", "CLEANYOURTV (BETA)"));
         twoLineRow(tr("Choose TV model", "TV modelini seçin"),
                 () -> CleanYourTv.getSelectedModelSummary(this),
@@ -1924,16 +1958,7 @@ public class SettingsActivity extends Activity {
         infoNote(tr("CleanYourTV (Beta) runs the CleanYourTV debloat profiles directly on your TV over Local ADB without needing a PC. Choose your TV model (or scan by installed system app packages), disable stock launchers or bloatware, and restore them anytime with one tap.",
                 "CleanYourTV (Beta), bilgisayara ihtiyaç duymadan CleanYourTV debloat profillerini Yerel ADB üzerinden doğrudan TV'nizde çalıştırır. TV modelinizi seçin (veya yüklü sistem uygulaması paketlerine göre tarayın), stok başlatıcıları veya gereksiz uygulamaları devre dışı bırakın ve istediğiniz zaman tek dokunuşla geri yükleyin."));
 
-        // Expensive PackageManager scans (launchers, debloat status) run off the UI thread so the
-        // page's first frames aren't blocked; rows show "…" until the values arrive.
         loadAdvancedSummariesAsync();
-        if (LocalAdb.getAdbMode(this) == LocalAdb.ADB_MODE_PERSISTENT) {
-            LocalAdb.probePortAsync(this, () -> runOnUiThread(() -> {
-                if (!isFinishing()) refreshAll();
-            }));
-        } else {
-            LocalAdb.portReachable = false;
-        }
     }
 
     private volatile String advLaunchersSummary, advDebloatSummary, advSavedSummary;
@@ -1966,6 +1991,19 @@ public class SettingsActivity extends Activity {
     }
 
     private boolean checkingLatestRelease = false;
+
+    /** 2.5: System = language, permissions and startup, updates, backup and reset. */
+    void pageSystem() {
+        section(tr("LANGUAGE", "DİL"));
+        row(tr("Language", "Dil"), () -> {
+            String cur = I18n.getLang(this);
+            for (String[] l : I18n.LANGUAGES) if (l[0].equals(cur)) return l[1] + " ›";
+            return "›";
+        }, () -> openSubMenu("language"));
+        pageAdvanced();
+        pageUpdates();
+        pageBackupReset();
+    }
 
     void pageUpdates() {
         section(tr("UPDATES", "GÜNCELLEMELER"));
@@ -2066,6 +2104,10 @@ public class SettingsActivity extends Activity {
         infoRow(tr("Version", "Sürüm"), version(), null);
         infoRow(tr("Settings kept", "Ayarların saklandığı yer"), tr("On this TV", "Bu TV'de"), null);
 
+    }
+
+    /** 2.5: backup, restore and reset, now under System. */
+    void pageBackupReset() {
         section(tr("BACKUP & RESTORE", "YEDEKLEME VE GERİ YÜKLEME"));
         row(tr("Backup settings to Download", "Ayarları Download klasörüne yedekle"),
                 () -> "Download/" + CustomMedia.SETTINGS_BACKUP_FILENAME,
@@ -2458,7 +2500,15 @@ public class SettingsActivity extends Activity {
 
     private void renderSubMenu(String subId) {
         if (subId == null) return;
-        if ("dock_size".equals(subId)) {
+        if ("language".equals(subId)) {
+            mainHeadView.setText(tr("Language", "Dil"));
+            backSubMenuRow();
+            pageLanguage();
+        } else if ("adv_security".equals(subId)) {
+            subMenuAdvSecurity();
+        } else if ("adv_cyt".equals(subId)) {
+            subMenuAdvCyt();
+        } else if ("dock_size".equals(subId)) {
             subMenuDockSize();
         } else if ("dock_style".equals(subId)) {
             subMenuDockStyle();
@@ -6011,7 +6061,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (BUTTON_MAPPER.equals(currentSection)) {
+        if (SMART.equals(currentSection)) {
             rebuildMainRows();
         } else {
             refreshAll();

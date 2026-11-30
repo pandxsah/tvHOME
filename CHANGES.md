@@ -161,6 +161,17 @@ Everything in 1.6.0-beta16, plus these from Couch TV (https://github.com/Seagey/
 - The loop videos are Couch TV's own (drawn from code, MIT); about 4.8 MB in the APK.
 - Not taken: Couch TV's 4K scene copies (TV Home draws scenes at 1080p, so they would only add 20 MB), its AI demo photos and its Australian channel logos.
 
+## 2.5: shorter Settings
+
+Settings goes from 13 sections to 8. Every row is kept; only its place changed.
+
+- **Look:** scenes and themes, clock, dock and icons, weather and location.
+- **Home:** layout (customize Home, Games mode, backdrop), widgets and cards, Canvas Home, apps and Continue Watching.
+- **People**, **Remote and smart home** (phone remote, Home Assistant, Button mapper), **Screensaver and clock** (with the Bedside clock), **Control Panel**.
+- **System:** Language (opens its own list), permissions and startup, Updates, Backup, restore and reset. ADB and security and CleanYourTV (beta) now open as their own pages.
+- **About:** version and credits only.
+- **Fixed:** the Updates rows (Automatic updates, Check for updates) were not shown in 2.3 and 2.4. They are back, under System.
+
 ## 2.4.1: Continue Watching pictures
 
 - **Continue Watching thumbnails:** when an app (JioHotstar and others) supplies several pictures, TV Home now tries each in turn instead of only the first, which may be unreadable.
