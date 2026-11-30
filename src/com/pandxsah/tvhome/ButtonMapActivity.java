@@ -180,16 +180,16 @@ public class ButtonMapActivity extends Activity {
             }
         }
         private final Btn[] btns = {
-                new Btn("⏻", .22f, .06f, .16f, .05f, true, KeyEvent.KEYCODE_POWER),
-                new Btn("🎤", .78f, .06f, .16f, .05f, true, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST, KeyEvent.KEYCODE_SEARCH),
+                new Btn("POWER", .22f, .06f, .16f, .05f, true, KeyEvent.KEYCODE_POWER),
+                new Btn("MIC", .78f, .06f, .16f, .05f, true, KeyEvent.KEYCODE_VOICE_ASSIST, KeyEvent.KEYCODE_ASSIST, KeyEvent.KEYCODE_SEARCH),
                 new Btn("▲", .50f, .17f, .14f, .045f, true, KeyEvent.KEYCODE_DPAD_UP),
                 new Btn("▼", .50f, .35f, .14f, .045f, true, KeyEvent.KEYCODE_DPAD_DOWN),
                 new Btn("◀", .27f, .26f, .12f, .05f, true, KeyEvent.KEYCODE_DPAD_LEFT),
                 new Btn("▶", .73f, .26f, .12f, .05f, true, KeyEvent.KEYCODE_DPAD_RIGHT),
                 new Btn("OK", .50f, .26f, .20f, .07f, true, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER),
-                new Btn("←", .24f, .46f, .20f, .05f, true, KeyEvent.KEYCODE_BACK),
-                new Btn("⌂", .50f, .46f, .20f, .05f, true, KeyEvent.KEYCODE_HOME),
-                new Btn("☰", .76f, .46f, .20f, .05f, true, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_APP_SWITCH),
+                new Btn("BACK", .24f, .46f, .20f, .05f, true, KeyEvent.KEYCODE_BACK),
+                new Btn("HOME", .50f, .46f, .20f, .05f, true, KeyEvent.KEYCODE_HOME),
+                new Btn("MENU", .76f, .46f, .20f, .05f, true, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_APP_SWITCH),
                 new Btn("VOL +", .24f, .58f, .22f, .05f, false, KeyEvent.KEYCODE_VOLUME_UP),
                 new Btn("VOL −", .24f, .68f, .22f, .05f, false, KeyEvent.KEYCODE_VOLUME_DOWN),
                 new Btn("MUTE", .50f, .63f, .20f, .05f, false, KeyEvent.KEYCODE_VOLUME_MUTE),
@@ -233,7 +233,7 @@ public class ButtonMapActivity extends Activity {
                 c.drawRoundRect(r, bh / 2, bh / 2, p);
                 p.setColor(lit ? 0xFF111114 : 0xCCFFFFFF);
                 p.setTypeface(Typeface.DEFAULT_BOLD);
-                p.setTextSize((b.label.length() > 6 ? 9 : 13) * d);
+                p.setTextSize((b.label.length() > 4 ? 9 : 12) * d);
                 c.drawText(b.label, cx, cy + p.getTextSize() * 0.35f, p);
             }
         }
