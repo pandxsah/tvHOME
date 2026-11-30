@@ -923,7 +923,6 @@ public class MainActivity extends Activity {
         updateWeather();
 
         setContentView(root);
-        StartupSplash.maybePlay(this, root);
     }
 
     void syncClassicClockAndWeatherUi() {

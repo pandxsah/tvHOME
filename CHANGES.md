@@ -161,6 +161,10 @@ Everything in 1.6.0-beta16, plus these from Couch TV (https://github.com/Seagey/
 - The loop videos are Couch TV's own (drawn from code, MIT); about 4.8 MB in the APK.
 - Not taken: Couch TV's 4K scene copies (TV Home draws scenes at 1080p, so they would only add 20 MB), its AI demo photos and its Australian channel logos.
 
+## 2.4: startup animation removed
+
+- **Removed the TV Home welcome animation** (and its two Settings rows). The TV was slow and stuck while booting; the Home screen now appears straight away.
+
 ## 2.3: Couch TV style settings, avatars and dock polish
 
 TV Home's own app (1.7 and everything since), released as 2.3 so it installs over the dropped 2.0.0. New in 2.3:

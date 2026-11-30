@@ -1792,11 +1792,6 @@ public class SettingsActivity extends Activity {
             catch (Exception e) { showStatusMsg("This TV hides the screensaver picker. Use launcher idle mode."); }
         });
         section(tr("STARTUP", "AÇILIŞ"));
-        row("Startup animation", () -> StartupSplash.enabled(this) ? "On" : "Off", () -> {
-            StartupSplash.setEnabled(this, !StartupSplash.enabled(this));
-            refreshAll();
-        });
-        row("Preview startup animation", () -> "Play", () -> StartupSplash.preview(this));
         row("Bedside clock", () -> "Open", () -> startActivity(new android.content.Intent(this, BedsideActivity.class)));
     }
 
