@@ -161,6 +161,12 @@ Everything in 1.6.0-beta16, plus these from Couch TV (https://github.com/Seagey/
 - The loop videos are Couch TV's own (drawn from code, MIT); about 4.8 MB in the APK.
 - Not taken: Couch TV's 4K scene copies (TV Home draws scenes at 1080p, so they would only add 20 MB), its AI demo photos and its Australian channel logos.
 
+## 2.6.1: About line and update errors
+
+- **About:** the "Based on" line is replaced by **Developed by pandxsah**. (The Apache 2.0 licence and NOTICE files stay in the repository.)
+- **Updates now say why they fail.** Before, a failed install showed nothing, or only "Update download failed". Now the real reason appears on screen and under Settings > System > Updates > Last update problem.
+- **Install order:** if TV Home is allowed to install apps, it uses Android's installer first, which reports failures. The ADB route is used if that is not allowed, or as a second try after a failure.
+
 ## 2.6: virtual remote for the Button mapper
 
 - **Settings, Remote and smart home, Button mapper, Open virtual remote:** a remote is drawn on the TV. Press any button on your real remote and the settings for it open (what 1, 2 or 3 presses do). Mapped buttons are listed on the right.

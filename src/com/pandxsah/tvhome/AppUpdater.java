@@ -61,6 +61,15 @@ public final class AppUpdater {
 
     private AppUpdater() { }
 
+    /** 2.6.1: the reason the last update failed, shown under Settings > System > Updates. */
+    static void setLastError(Context c, String msg) {
+        prefs(c).edit().putString("last_update_error", msg == null ? "" : msg).apply();
+    }
+
+    static String getLastError(Context c) {
+        return prefs(c).getString("last_update_error", "");
+    }
+
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
     }
@@ -624,7 +633,17 @@ public final class AppUpdater {
                 } catch (Throwable ignored) {
                 }
 
-                // 1. If ADB is currently active (port 5555 open), install automatically via LocalAdb
+                setLastError(appCtx, "");
+                boolean canPi = Build.VERSION.SDK_INT < 26 || appCtx.getPackageManager().canRequestPackageInstalls();
+                // 1. If the system installer is allowed, use it first: it reports why an install fails.
+                //    (The ADB route below cannot tell whether pm install worked.)
+                if (canPi) {
+                    downloading = false;
+                    if (onUiRefresh != null) MAIN.post(onUiRefresh);
+                    MAIN.post(() -> installWithPackageInstaller(activity, apkFile));
+                    return;
+                }
+                // 1b. Not allowed to install unknown apps: if ADB is active (port 5555 open), install via LocalAdb
                 if (LocalAdb.isAdbPortCurrentlyOpen()) {
                     MAIN.post(() -> Toast.makeText(appCtx,
                             I18n.s(appCtx,
@@ -650,9 +669,11 @@ public final class AppUpdater {
             } catch (Throwable t) {
                 downloading = false;
                 if (onUiRefresh != null) MAIN.post(onUiRefresh);
+                final String why = String.valueOf(t.getMessage());
+                setLastError(appCtx, "v" + version + ": " + why);
                 MAIN.post(() -> Toast.makeText(appCtx,
-                        I18n.s(appCtx, "Update download failed.", "Güncelleme indirilemedi."),
-                        Toast.LENGTH_SHORT).show());
+                        I18n.s(appCtx, "Update failed: " + why, "Güncelleme başarısız: " + why),
+                        Toast.LENGTH_LONG).show());
             } finally {
                 if (conn != null) conn.disconnect();
             }
@@ -742,9 +763,10 @@ public final class AppUpdater {
                 session.commit(piCallback.getIntentSender());
             }
         } catch (Throwable t) {
+            setLastError(activity, "Installer could not start: " + t);
             Toast.makeText(activity,
-                    I18n.s(activity, "Could not start installer.", "Yükleyici başlatılamadı."),
-                    Toast.LENGTH_SHORT).show();
+                    I18n.s(activity, "Could not start installer: " + t.getMessage(), "Yükleyici başlatılamadı: " + t.getMessage()),
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -766,9 +788,25 @@ public final class AppUpdater {
                     }
                 }
             } else if (status == PackageInstaller.STATUS_SUCCESS) {
+                setLastError(context, "");
                 Toast.makeText(context,
                         I18n.s(context, "Update installed!", "Güncelleme yüklendi!"),
                         Toast.LENGTH_SHORT).show();
+            } else {
+                String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                final String why = "Android installer (code " + status + "): " + (msg == null ? "no reason given" : msg);
+                setLastError(context, why);
+                Toast.makeText(context, why, Toast.LENGTH_LONG).show();
+                // Not cancelled by you: if ADB is on, try that route too.
+                if (status != PackageInstaller.STATUS_FAILURE_ABORTED && LocalAdb.isAdbPortCurrentlyOpen()) {
+                    final Context appCtx = context.getApplicationContext();
+                    new Thread(() -> {
+                        File f = new File(appCtx.getCacheDir(), "tvos-update.apk");
+                        if (f.exists() && LocalAdb.installApkViaAdb(appCtx, f)) {
+                            MAIN.post(() -> Toast.makeText(appCtx, "Trying the ADB install…", Toast.LENGTH_LONG).show());
+                        }
+                    }, "adb-install-fallback").start();
+                }
             }
         }
     }

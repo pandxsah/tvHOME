@@ -2024,6 +2024,16 @@ public class SettingsActivity extends Activity {
                 () -> tr("Check now ›", "Şimdi kontrol et ›"),
                 () -> AppUpdater.manualCheckAndPrompt(this, this::refreshAll));
 
+        final String lastErr = AppUpdater.getLastError(this);
+        if (!lastErr.isEmpty()) {
+            row(tr("Last update problem", "Son güncelleme sorunu"), () -> lastErr, () -> {
+                AppUpdater.setLastError(this, "");
+                refreshAll();
+            });
+            infoNote(tr("This is why the last update did not install. Press OK on the row to clear it.",
+                    "Son güncellemenin neden kurulmadığı yukarıda. Temizlemek için satırda OK'e basın."));
+        }
+
         section(tr("VERSION INFO", "SÜRÜM BİLGİSİ"));
         infoRow(tr("Current version", "Mevcut sürüm"), "v" + AppUpdater.getCurrentVersion(this), null);
         infoRowDynamic(tr("GitHub release latest version", "GitHub son sürüm"),
@@ -2100,7 +2110,7 @@ public class SettingsActivity extends Activity {
     void pageAbout() {
         section(tr("APPLICATION", "UYGULAMA"));
         infoRow(tr("Home screen", "Ana ekran"), "TV Home", null);
-        infoRow(tr("Based on", "Temel alınan"), "tvOS Launcher by techgenius (Apache 2.0)", null);
+        infoRow(tr("Developed by", "Geliştiren"), "pandxsah", null);
         infoRow(tr("Version", "Sürüm"), version(), null);
         infoRow(tr("Settings kept", "Ayarların saklandığı yer"), tr("On this TV", "Bu TV'de"), null);
 
